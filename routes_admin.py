@@ -323,8 +323,11 @@ def _build_report(rows, current_year):
         if sc is not None:
             score_sum += sc; score_n += 1
     total = len(rows)
+    unscored = sum(1 for r in rows if r.get("status") not in per_status)
     summary = {
         "total": total, "per_status": per_status,
+        "unscored": unscored,  # tanpa kategori kerja -> belum dinilai
+        "pct_unscored": round(100 * unscored / total) if total else 0,
         "pct": {k: (round(100 * v / total) if total else 0) for k, v in per_status.items()},
         "avg_score": round(score_sum / score_n) if score_n else None,
     }
@@ -334,7 +337,7 @@ def _build_report(rows, current_year):
     for r in rows:
         key = r.get("work_group") or "-"
         g = groups.setdefault(key, {
-            "key": key, "label": labels.get(key, key) if key != "-" else "-",
+            "key": key, "label": labels.get(key, key) if key != "-" else "Belum ditentukan",
             "count": 0, "eligible": 0, "upgrade": 0, "replace": 0,
             "score_sum": 0, "score_n": 0, "ram_low": 0, "cpu_low": 0})
         g["count"] += 1

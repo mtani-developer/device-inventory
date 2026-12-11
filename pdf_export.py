@@ -16,20 +16,25 @@ from datetime import datetime
 from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 
-# Label tampilan (selaras dengan routes_admin.py).
+import labels
+import scoring_config
+
+# Label tampilan (enum aset dari labels.py; kelompok kerja dari DB).
 _STATUS_LABEL = {"eligible": "Layak", "upgrade": "Upgrade", "replace": "Ganti"}
-_LAPTOP_STATUS_LABEL = {"office_inventory": "Inventaris Kantor", "personal": "Milik Pribadi",
-                        "rental": "Sewa"}
-_PHYSICAL_CONDITION_LABEL = {"good": "Baik", "fair": "Cukup", "poor": "Kurang"}
 _SOURCE_LABEL = {
     "windows_script": "Script Windows", "mac_script": "Script Mac",
     "linux_script": "Script Linux", "manual": "Manual",
 }
-_WORK_GROUP_LABEL = {
-    "field": "Lapangan", "admin": "Administrasi", "finance": "Keuangan",
-    "data_processing": "Pengolahan Data", "management": "Manajemen", "it": "IT",
-    "other": "Lainnya",
-}
+
+
+def _group_labels():
+    """{key: label} kelompok kerja data-driven (tabel work_groups)."""
+    try:
+        out = dict(scoring_config.get_labels())
+    except Exception:  # noqa: BLE001 — PDF tetap jadi walau DB label gagal dibaca
+        out = {}
+    out.setdefault("other", "Lainnya")
+    return out
 
 # Peta karakter unicode bermasalah -> ASCII aman.
 _UNICODE_MAP = {
@@ -74,7 +79,7 @@ def _wg_label(row):
     wg = row.get("work_group")
     if wg == "other" and (row.get("work_group_other") or "").strip():
         return row["work_group_other"].strip()
-    return _WORK_GROUP_LABEL.get(wg, wg or "-")
+    return _group_labels().get(wg, wg or "-")
 
 
 # ---------------------------------------------------------------------------
@@ -160,6 +165,8 @@ class _Report(FPDF):
 def _score_line(latest):
     if not latest:
         return "Belum ada penilaian."
+    if latest.get("status") is None:
+        return "Belum dinilai (kategori kebutuhan kerja belum ditentukan)."
     total = latest.get("score_total")
     total = "-" if total is None else total
     status = _STATUS_LABEL.get(latest.get("status"), latest.get("status") or "-")
@@ -318,21 +325,32 @@ def laptop_pdf(device, submissions, latest, insights) -> bytes:
             device.get("primary_mac") or "-"),
     )
 
-    # Identitas pemegang terkini.
-    pdf.section("Pemegang Terkini")
+    # Informasi aset + pengguna terkini.
     if latest:
-        pdf.kv("Nama Karyawan", latest.get("holder_name"))
-        pdf.kv("Jabatan", latest.get("holder_position"))
-        pdf.kv("Perusahaan", latest.get("holder_company"))
-        pdf.kv("Lokasi Penempatan", latest.get("holder_location"))
-        pdf.kv("Kelompok Kerja", _wg_label(latest))
-        pdf.kv("Status Kepemilikan",
-               _LAPTOP_STATUS_LABEL.get(latest.get("laptop_status"), "-"))
-        pdf.kv("Kondisi Fisik",
-               _PHYSICAL_CONDITION_LABEL.get(latest.get("physical_condition"), "-"))
+        pdf.section("Data Aset")
+        pdf.kv("Jenis Perangkat", labels.label(labels.DEVICE_TYPE, latest.get("device_type")))
+        pdf.kv("Kepemilikan", labels.label(labels.OWNERSHIP, latest.get("laptop_status")))
+        pdf.kv("Perusahaan Aset", latest.get("asset_company"))
+        pdf.kv("Lokasi Aset", latest.get("asset_location"))
+        pdf.kv("Status Aset", labels.label(labels.ASSET_STATUS, latest.get("asset_status")))
+        pdf.kv("Kondisi Fisik", labels.label(labels.CONDITION, latest.get("physical_condition")))
+        pdf.kv("Kategori Kebutuhan Kerja",
+               _wg_label(latest) if latest.get("work_group") else "Belum ditentukan")
         pdf.kv("Sumber Data", _SOURCE_LABEL.get(latest.get("source"), "-"))
         pdf.kv("Waktu Cek", _fmt_dt(latest.get("submitted_at")))
+
+        pdf.section("Pengguna Aset")
+        if latest.get("holder_name"):
+            pdf.kv("Nama Karyawan", latest.get("holder_name"))
+            pdf.kv("Jabatan", latest.get("holder_position"))
+            pdf.kv("Perusahaan", latest.get("holder_company"))
+            pdf.kv("Lokasi Penempatan", latest.get("holder_location"))
+            pdf.kv("Tanggal Penyerahan", latest.get("assigned_at"))
+        else:
+            pdf.set_font("Helvetica", "I", 9)
+            pdf.cell(0, 6, _safe("Belum ada pengguna."), 0, 1)
     else:
+        pdf.section("Data Aset")
         pdf.set_font("Helvetica", "I", 9)
         pdf.cell(0, 6, _safe("Belum ada pengisian."), 0, 1)
 
@@ -388,7 +406,7 @@ def employee_pdf(employee, submissions, latest, insights) -> bytes:
     pdf.kv("Nama Lengkap", employee.get("full_name"))
     pdf.kv("Perusahaan", employee.get("company"))
     pdf.kv("Jabatan Terkini", employee.get("current_position"))
-    pdf.kv("Kelompok Terkini", _WORK_GROUP_LABEL.get(
+    pdf.kv("Kelompok Terkini", _group_labels().get(
         employee.get("current_work_group"), employee.get("current_work_group") or "-"))
     pdf.kv("Status", status_id)
     if employee.get("employee_code"):

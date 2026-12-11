@@ -335,6 +335,7 @@ vonis(st) -%} {% if st == 'eligible' %}<span
         <th>Layak</th>
         <th>Upgrade</th>
         <th>Ganti</th>
+        {% if report.summary.unscored %}<th>Belum dinilai</th>{% endif %}
         <th>Skor rata-rata</th>
       </tr>
       <tr>
@@ -360,12 +361,28 @@ vonis(st) -%} {% if st == 'eligible' %}<span
             >{{ report.summary.pct.replace }}%</span
           >
         </td>
+        {% if report.summary.unscored %}
+        <td>
+          <span class="big" style="color: #64748b"
+            >{{ report.summary.unscored }}</span
+          ><br /><span class="small muted"
+            >{{ report.summary.pct_unscored }}%</span
+          >
+        </td>
+        {% endif %}
         <td class="big">
           {{ report.summary.avg_score if report.summary.avg_score is not none
           else '—' }}
         </td>
       </tr>
     </table>
+    {% if report.summary.unscored %}
+    <p class="small muted">
+      {{ report.summary.unscored }} perangkat belum dinilai karena kategori
+      kebutuhan kerjanya belum ditentukan. Lengkapi kategori di admin agar
+      perangkat ikut dinilai.
+    </p>
+    {% endif %}
 
     <!-- ====== 4. RINCIAN PER KELOMPOK ====== -->
     <h2>4. Rincian per Kelompok Kerja</h2>
