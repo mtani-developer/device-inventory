@@ -34,7 +34,7 @@ function Set-Param {
     if ($null -eq $Nilai) { return }
     $teks = "$Nilai".Trim()
     if ([string]::IsNullOrWhiteSpace($teks)) { return }
-    $kosong = @("to be filled by o.e.m.", "default string", "n/a", "none", "0", "unknown", "system serial number")
+    $kosong = @("to be filled by o.e.m.", "default string", "n/a", "none", "0", "unknown", "system serial number", "system manufacturer", "system product name", "system version", "not specified", "not available", "o.e.m.", "oem", "default", "type1productconfigid")
     if ($kosong -contains $teks.ToLower()) { return }
     $params[$Nama] = $teks
 }
@@ -71,6 +71,15 @@ try {
     Set-Param "brand" $cs.Manufacturer
     Set-Param "model" $cs.Model
 } catch {}
+
+# Fallback merek: PC rakitan/OEM generik sering mengisi Manufacturer sistem dengan
+# placeholder; pakai produsen motherboard bila merek belum terdeteksi.
+if (-not $params.Contains("brand")) {
+    try {
+        $bb = Get-CimInstance Win32_BaseBoard -ErrorAction Stop | Select-Object -First 1
+        if ($bb) { Set-Param "brand" $bb.Manufacturer }
+    } catch {}
+}
 
 # --- CPU --------------------------------------------------------------------
 try {

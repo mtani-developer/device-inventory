@@ -496,6 +496,18 @@ def _backfill_employees(conn):
 # ---------------------------------------------------------------------------
 # PENCOCOKAN / PEMBUATAN DEVICE
 # ---------------------------------------------------------------------------
+class DeviceConflict(Exception):
+    """Aset/MAC cocok dengan device lain yang jelas berbeda (serial/merek beda)."""
+
+
+def _brand_differs(a, b):
+    """True bila dua merek jelas berbeda (toleran 'ASUS' vs 'ASUSTeK COMPUTER INC.')."""
+    a, b = (a or "").strip().lower(), (b or "").strip().lower()
+    if not a or not b:
+        return False
+    return a.split()[0] not in b and b.split()[0] not in a
+
+
 def find_or_create_device(serial, asset_no, mac, brand, model, os_family):
     """Cari device by serial -> asset_no -> mac; bila tak ada, buat baru.
 
@@ -528,6 +540,17 @@ def find_or_create_device(serial, asset_no, mac, brand, model, os_family):
         ).fetchone()
 
     if row is not None:
+        # Cocok lewat asset_no/MAC (bukan serial) tapi serial/merek jelas beda ->
+        # kemungkinan nomor aset terpakai ulang di perangkat lain. Jangan digabung diam-diam.
+        if not (serial and row["serial_number"] == serial):
+            diff_serial = serial and row["serial_number"] and serial != row["serial_number"]
+            diff_brand = (not (serial and row["serial_number"])
+                          and _brand_differs(row["brand"], brand))
+            if diff_serial or diff_brand:
+                raise DeviceConflict(
+                    "Nomor aset / MAC ini sudah terdaftar untuk perangkat lain (%s %s, serial %s). "
+                    "Periksa kembali nomor aset, atau hubungi tim IT bila perangkat ini memang baru."
+                    % (row["brand"] or "-", row["model"] or "-", row["serial_number"] or "-"))
         device_id = row["id"]
         # Lengkapi field yang masih kosong + segarkan last_seen_at.
         db.execute(
