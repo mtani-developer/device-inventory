@@ -202,8 +202,8 @@ def api_submit():
     def _s(key):
         return str(payload.get(key) or "").strip()
 
-    # 2. Validasi. Wajib = informasi aset (cermin form). Pemegang & kategori kerja
-    #    OPSIONAL: aset boleh tanpa pengguna; tanpa kategori -> belum dinilai.
+    # 2. Validasi. Wajib = informasi aset + pengguna aset (cermin form). Tanggal
+    #    penyerahan & kategori kerja OPSIONAL (tanpa kategori -> belum dinilai).
     holder_name = _s("holder_name")
     work_group = _s("work_group")
     work_group_other = _s("work_group_other")
@@ -217,6 +217,14 @@ def api_submit():
             return jsonify(ok=False, error=msg), 400
     if not _s("asset_company"):
         return jsonify(ok=False, error="Isi nama perusahaan."), 400
+    for key, msg in (
+        ("holder_name", "Isi nama karyawan."),
+        ("holder_position", "Isi jabatan karyawan."),
+        ("holder_company", "Isi perusahaan karyawan."),
+        ("holder_location", "Isi lokasi penempatan karyawan."),
+    ):
+        if not _s(key):
+            return jsonify(ok=False, error=msg), 400
     if _s("physical_condition") and _s("physical_condition") not in labels.CONDITION:
         return jsonify(ok=False, error="Kondisi fisik tidak valid."), 400
     if work_group and work_group not in _valid_group_keys():
@@ -226,7 +234,7 @@ def api_submit():
     purchase_year = _to_int(payload.get("purchase_year")) if _s("purchase_year") else None
     if _s("purchase_year") and not (purchase_year and 1900 <= purchase_year <= 2100):
         return jsonify(ok=False, error="Tahun pembelian tidak valid (1900–2100)."), 400
-    assigned_at = _s("assigned_at") if holder_name else ""
+    assigned_at = _s("assigned_at")
     if assigned_at:
         try:
             assigned_at = date.fromisoformat(assigned_at).isoformat()
@@ -242,8 +250,7 @@ def api_submit():
     # Field aset, pemegang & kondisi (nama field = nama kolom).
     cols = ["device_type", "laptop_status", "asset_company", "asset_location",
             "asset_status", "asset_no", "physical_condition", "accessories", "issues"]
-    if holder_name:  # data pemegang hanya disimpan bila nama diisi
-        cols += ["holder_name", "holder_position", "holder_company", "holder_location"]
+    cols += ["holder_name", "holder_position", "holder_company", "holder_location"]
     for col in cols:
         if _s(col):
             sub[col] = _s(col)

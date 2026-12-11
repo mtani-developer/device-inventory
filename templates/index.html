@@ -20,10 +20,10 @@
   </select>
 </div>
 {%- endmacro %}
-{% macro section_header(number, title, description) -%}
+{% macro section_header(number, title, description, legend='') -%}
 <header class="flex items-start gap-3 mb-5 pb-4 border-b border-slate-100">
   <span class="flex shrink-0 items-center justify-center w-8 h-8 rounded-lg bg-slate-100 text-sm font-semibold text-slate-600">{{ number }}</span>
-  <div><h2 class="font-semibold text-slate-900">{{ title }}</h2><p class="text-sm text-slate-500 mt-0.5">{{ description }}</p></div>
+  <div><h2 class="font-semibold text-slate-900">{{ title }}</h2><p class="text-sm text-slate-500 mt-0.5">{{ description }}</p>{% if legend %}<p class="text-xs text-slate-500 mt-1">{{ legend|safe }}</p>{% endif %}</div>
 </header>
 {%- endmacro %}
 
@@ -38,7 +38,7 @@
   <form id="form-wrap" class="space-y-5" novalidate>
     <!-- 1. Informasi aset -->
     <section class="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
-      {{ section_header(1, 'Informasi Aset', 'Identitas, kepemilikan, dan kondisi aset.') }}
+      {{ section_header(1, 'Informasi Aset', 'Identitas, kepemilikan, dan kondisi aset.', '<span class="text-rose-600 font-semibold">*</span> wajib diisi') }}
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {{ select_field('device_type', 'Jenis perangkat', [('laptop','Laptop'),('desktop','PC Desktop'),('mini_pc','Mini PC'),('workstation','Workstation'),('all_in_one','All-in-One PC'),('other','Lainnya')], 'Pilih jenis perangkat', true) }}
         {{ text_field('asset_no', 'Nomor aset', 'Contoh: IT-001') }}
@@ -84,7 +84,7 @@
 
     <!-- 2. Spesifikasi: satu form untuk otomatis dan manual -->
     <section class="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
-      {{ section_header(2, 'Spesifikasi Perangkat', 'Informasi teknis perangkat.') }}
+      {{ section_header(2, 'Spesifikasi Perangkat', 'Informasi teknis perangkat.', 'Tidak ada kolom wajib; isi yang diketahui saja.') }}
       <p id="spec-hint" class="mb-5 rounded-lg bg-slate-50 border border-slate-200 p-3 text-sm text-slate-600" aria-live="polite"></p>
       {% set primary_groups = [
         ('Identitas perangkat', [('brand','Merek'),('model','Model'),('serial','Nomor seri'),('hostname','Hostname')]),
@@ -123,14 +123,14 @@
       </details>
     </section>
 
-    <!-- 3. Pengguna aset (opsional) -->
+    <!-- 3. Pengguna aset -->
     <section class="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
-      {{ section_header(3, 'Pengguna Aset', 'Informasi karyawan yang menggunakan aset (opsional).') }}
+      {{ section_header(3, 'Pengguna Aset', 'Karyawan yang menggunakan aset.', '<span class="text-rose-600 font-semibold">*</span> wajib diisi; tanggal penyerahan boleh dikosongkan.') }}
       <div id="holder-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div class="sm:col-span-2">{{ text_field('holder_name', 'Nama karyawan', 'Nama lengkap') }}</div>
-        {{ text_field('holder_position', 'Jabatan', 'Jabatan karyawan') }}
-        {{ text_field('holder_company', 'Perusahaan karyawan', 'Nama perusahaan') }}
-        {{ text_field('holder_location', 'Lokasi penempatan karyawan', 'Kantor / cabang') }}
+        <div class="sm:col-span-2">{{ text_field('holder_name', 'Nama karyawan', 'Nama lengkap', true) }}</div>
+        {{ text_field('holder_position', 'Jabatan', 'Jabatan karyawan', true) }}
+        {{ text_field('holder_company', 'Perusahaan karyawan', 'Nama perusahaan', true) }}
+        {{ text_field('holder_location', 'Lokasi penempatan karyawan', 'Kantor / cabang', true) }}
         {{ text_field('assigned_at', 'Tanggal penyerahan', type='date') }}
       </div>
     </section>
@@ -253,7 +253,7 @@
   let busy = false;
   form.addEventListener("submit", async (event) => {
     event.preventDefault(); if (busy) return; clearError();
-    const required = {device_type:"Pilih jenis perangkat.", laptop_status:"Pilih kepemilikan.", asset_company:"Isi nama perusahaan.", asset_status:"Pilih status aset."};
+    const required = {device_type:"Pilih jenis perangkat.", laptop_status:"Pilih kepemilikan.", asset_company:"Isi nama perusahaan.", asset_status:"Pilih status aset.", holder_name:"Isi nama karyawan.", holder_position:"Isi jabatan karyawan.", holder_company:"Isi perusahaan karyawan.", holder_location:"Isi lokasi penempatan karyawan."};
     for (const [id,message] of Object.entries(required)) {
       if (!value(id)) { showError(message, $(id)); return; }
     }
