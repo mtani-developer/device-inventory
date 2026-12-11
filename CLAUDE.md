@@ -65,7 +65,7 @@ python app.py                    # default http://127.0.0.1:8080
 ```
 
 ## Keputusan kunci (JANGAN ubah tanpa alasan kuat)
-- **Identitas laptop = Serial Number** (fallback: No.Asset → MAC). Pemegang
+- **Identitas laptop = Serial Number** (fallback: MAC; No.Asset isian user, TIDAK dipakai mencocokkan). Pemegang
   menempel ke submission, bukan ke laptop → pergantian tangan = riwayat.
 - **Deteksi spek dilakukan collector di laptop karyawan**, dibawa ke form lewat
   **URL query param**. JANGAN pakai `/api/diagnostik` (itu baca spek server).

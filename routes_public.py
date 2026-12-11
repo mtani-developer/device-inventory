@@ -276,17 +276,14 @@ def api_submit():
     sub["source"] = source
 
     # 5. Cocokkan / buat device.
-    try:
-        device_id = db.find_or_create_device(
-            serial=sub.get("serial_number"),
-            asset_no=sub.get("asset_no"),
-            mac=sub.get("mac_address"),
-            brand=payload.get("brand"),
-            model=payload.get("model"),
-            os_family=os_family,
-        )
-    except db.DeviceConflict as e:
-        return jsonify(ok=False, error=str(e)), 409
+    device_id = db.find_or_create_device(
+        serial=sub.get("serial_number"),
+        asset_no=sub.get("asset_no"),
+        mac=sub.get("mac_address"),
+        brand=payload.get("brand"),
+        model=payload.get("model"),
+        os_family=os_family,
+    )
     sub["device_id"] = device_id
 
     # 5b. Cocokkan / buat KARYAWAN (by name_key + company). Tiap submission =
