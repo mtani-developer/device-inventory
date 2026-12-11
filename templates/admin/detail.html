@@ -1,83 +1,152 @@
-{% extends "base.html" %} {% block title %}Detail Laptop — Inventaris M Group{%
-endblock %} {% block head %}
+{% extends "base.html" %} {% block title %}Detail Aset IT — Inventaris M Group{%
+endblock %} {% block head %} {{ super() }}
 <style>
-  body {
-    font-family: system-ui, sans-serif;
-  }
   @media print {
     .no-print {
       display: none !important;
     }
     body {
-      background: #fff;
+      background: white !important;
+    }
+    main {
+      max-width: none !important;
+      padding: 0 !important;
     }
     .print-border {
       border-color: #e2e8f0 !important;
       box-shadow: none !important;
     }
+    .spec-group {
+      break-inside: avoid;
+    }
+    thead {
+      display: table-header-group;
+    }
+    tr {
+      break-inside: avoid;
+    }
+    .overflow-x-auto {
+      overflow: visible !important;
+    }
+    @page {
+      size: A4 landscape;
+      margin: 12mm;
+    }
   }
 </style>
-{% endblock %} {% block content %}
-<div class="container mx-auto px-4 py-8 max-w-5xl">
-  <div class="flex items-center justify-between gap-3 flex-wrap no-print">
-    <a
-      href="{{ url_for('admin.dashboard') }}"
-      class="text-sm text-indigo-600 hover:underline"
-      >← Kembali ke dashboard</a
-    >
-    <div class="flex items-center gap-2">
-      <a
-        href="{{ url_for('admin.laptop_export_pdf', device_id=device.id) }}"
-        class="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg"
+{% endblock %} {% block content %} {% macro field(label, value) %}
+<div class="min-w-0">
+  <dt class="text-xs text-slate-500 mb-1">{{ label }}</dt>
+  <dd class="text-sm font-medium text-slate-800 break-words">
+    {{ value if value is defined and value is not none and value != '' else '—'
+    }}
+  </dd>
+</div>
+{% endmacro %} {% set kind = labels.label(labels.DEVICE_TYPE,
+latest.device_type, 'Perangkat IT') if latest else 'Perangkat IT' %} {% set
+operational = labels.label(labels.ASSET_STATUS, latest.asset_status, 'Belum
+ditentukan') if latest else 'Belum ditentukan' %} {% set has_score = latest and
+latest.score_total is defined and latest.score_total is not none %}
+<main class="mx-auto max-w-6xl px-4 sm:px-6 py-6 md:py-8 space-y-5">
+  <a
+    href="{{ url_for('admin.dashboard') }}"
+    class="no-print inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-indigo-600"
+  >
+    {{ icon('arrow-left', 'w-4 h-4') }} Kembali ke inventaris
+  </a>
+  <header class="flex flex-wrap items-start justify-between gap-4">
+    <div class="min-w-0">
+      <p class="text-xs font-medium text-slate-500 mb-1">
+        Detail aset · M Group
+      </p>
+      <h1
+        class="text-2xl md:text-3xl font-bold tracking-tight text-slate-900 break-words"
       >
-        {{ icon('document', 'w-4 h-4') }} Export PDF
-      </a>
-      <button
-        onclick="window.print()"
-        class="inline-flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-slate-50"
-      >
-        {{ icon('printer', 'w-4 h-4') }} Cetak
-      </button>
-      <button
-        id="btn-salin"
-        onclick="salinLinkPublik()"
-        class="inline-flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-slate-50"
-      >
-        {{ icon('link', 'w-4 h-4') }} Salin link untuk karyawan
-      </button>
-      <a
-        href="{{ url_for('public.public_detail', device_id=device.id) }}"
-        target="_blank"
-        class="inline-flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-slate-50"
-      >
-        Buka halaman publik ↗
-      </a>
+        {{ device.brand or '' }} {{ device.model or '' }}{% if not device.brand
+        and not device.model %}{{ kind }}{% endif %}
+      </h1>
+      <p class="mt-2 text-sm text-slate-500">
+        {{ kind }} · {{ device.asset_no or (latest.asset_no if latest else '')
+        or 'Nomor aset belum tersedia' }}
+      </p>
+    </div>
+    <div class="no-print flex flex-wrap items-center gap-2">
       {% if latest %}
       <a
         href="{{ url_for('admin.edit_submission', submission_id=latest.id) }}"
-        class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg"
+        class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg"
       >
-        {{ icon('pencil-square', 'w-4 h-4') }} Edit data
+        {{ icon('pencil-square', 'w-4 h-4') }} Edit aset
       </a>
-      <form
-        method="POST"
-        action="{{ url_for('admin.recalc_laptop', device_id=device.id) }}"
-        onsubmit="
-          return confirm(
-            'Hitung ulang skor laptop ini (semua riwayat) sesuai parameter terbaru?',
-          );
-        "
+      {% endif %}
+      <a
+        href="{{ url_for('admin.laptop_export_pdf', device_id=device.id) }}"
+        class="inline-flex items-center gap-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium px-3 py-2 rounded-lg"
+        >{{ icon('document', 'w-4 h-4') }} Ekspor PDF</a
+      >
+      <div
+        class="relative"
+        x-data="{open:false}"
+        @click.outside="open=false"
+        @keydown.escape="open=false"
       >
         <button
-          class="inline-flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-slate-50"
+          type="button"
+          @click="open=!open"
+          :aria-expanded="open"
+          class="border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium px-3 py-2 rounded-lg"
         >
-          ↻ Perbarui skor
+          Lainnya <span aria-hidden="true">⌄</span>
         </button>
-      </form>
-      {% endif %}
+        <div
+          x-cloak
+          x-show="open"
+          class="absolute right-0 z-20 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-1 shadow-lg text-sm"
+        >
+          <button
+            type="button"
+            @click="open=false; window.print()"
+            class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50"
+          >
+            Cetak halaman
+          </button>
+          <a
+            href="{{ url_for('public.public_detail', device_id=device.id) }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block px-3 py-2 rounded-lg hover:bg-slate-50"
+            >Buka halaman publik ↗</a
+          >
+          <button
+            type="button"
+            id="btn-salin"
+            onclick="salinLinkPublik()"
+            class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50"
+          >
+            Salin tautan publik
+          </button>
+          {% if latest %}
+          <form
+            method="POST"
+            action="{{ url_for('admin.recalc_laptop', device_id=device.id) }}"
+            onsubmit="
+              return confirm(
+                'Hitung ulang skor seluruh riwayat aset ini sesuai parameter terbaru?',
+              );
+            "
+          >
+            <button
+              type="submit"
+              class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50"
+            >
+              Hitung ulang skor
+            </button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
     </div>
-  </div>
-
+  </header>
   {% with messages = get_flashed_messages(with_categories=true) %} {% for cat,
   msg in messages %}
   <div
@@ -86,72 +155,567 @@ endblock %} {% block head %}
     {{ msg }}
   </div>
   {% endfor %} {% endwith %}
-
-  <!-- HEADER -->
-  <div class="mt-3 bg-white rounded-2xl border border-slate-200 p-6 mb-4">
-    <div class="flex items-start justify-between flex-wrap gap-4">
-      <div>
-        <h1 class="text-xl font-bold text-slate-900">
-          {{ device.brand or 'Laptop' }} {{ device.model or '' }}
-        </h1>
-        <p class="text-sm text-slate-500 font-mono mt-1">
-          SN: {{ device.serial_number or '—' }} &nbsp;·&nbsp; Aset: {{
-          device.asset_no or '—' }} &nbsp;·&nbsp; MAC: {{ device.primary_mac or
-          '—' }}
-        </p>
-        <p class="text-xs text-slate-400 mt-0.5">
-          Pertama terlihat: {{ device.first_seen_at|fmt_dt }} &nbsp;·&nbsp;
-          Terakhir: {{ device.last_seen_at|fmt_dt }}
-        </p>
-      </div>
-      {% if latest %}
-      <div class="text-right shrink-0">
-        <div class="text-3xl font-extrabold text-indigo-600">
-          {{ latest.score_total if latest.score_total is not none else '—' }}
-        </div>
-        {% set st = latest.status %}
-        <span
-          class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold {% if st=='eligible' %}bg-emerald-50 text-emerald-700{% elif st=='upgrade' %}bg-amber-50 text-amber-700{% elif st=='replace' %}bg-rose-50 text-rose-700{% else %}bg-slate-100 text-slate-500{% endif %}"
-        >
-          {{ status_label.get(st, st or '—') }}
-        </span>
-        <div class="text-xs text-slate-400 mt-1">
-          {{ latest.submitted_at|fmt_dt }}
-        </div>
-      </div>
-      {% endif %}
-    </div>
-  </div>
-
-  {% if latest %}
-
-  <!-- SARAN PENEMPATAN (rightsizing) -->
-  {% if suggest and suggest.text %}
-  <div
-    class="rounded-xl border p-4 mb-4 {% if suggest.suggestion %}bg-sky-50 border-sky-200 text-sky-900{% else %}bg-rose-50 border-rose-200 text-rose-900{% endif %}"
+  <!-- Informasi aset -->
+  <section
+    class="bg-white rounded-xl border border-slate-200 p-5 md:p-6 print-border"
   >
-    <div class="flex items-start gap-2">
-      {{ icon('arrows-swap', 'w-5 h-5 shrink-0 mt-0.5') }}
-      <div>
-        <div
-          class="text-xs font-bold uppercase tracking-wide opacity-70 mb-0.5"
+    <div class="flex items-center justify-between gap-3 flex-wrap mb-5">
+      <h2 class="font-semibold text-slate-900">Informasi Aset</h2>
+      <span
+        class="inline-flex px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700"
+        >{{ operational }}</span
+      >
+    </div>
+    <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-5">
+      {{ field('Nomor aset', device.asset_no or (latest.asset_no if latest else
+      '')) }} {{ field('Jenis perangkat', kind if latest else none) }} {{
+      field('Nomor seri', device.serial_number or (latest.serial_number if
+      latest else '')) }} {% if latest %} {{ field('Kepemilikan',
+      labels.label(labels.OWNERSHIP, latest.laptop_status, '—')) }} {{
+      field('Perusahaan pemilik / terkait', latest.asset_company) }} {{
+      field('Lokasi aset', latest.asset_location) }} {{ field('Kondisi fisik',
+      {'good':'Baik','fair':'Cukup','poor':'Rusak'}.get(latest.physical_condition,
+      'Belum diketahui')) }} {{ field('Tahun pembelian', latest.purchase_year)
+      }} {{ field('Kategori kebutuhan kerja', group_label(latest) if
+      latest.work_group else 'Belum ditentukan') }} {{ field('Kelengkapan
+      perangkat', latest.accessories) }} {% endif %} {{ field('MAC utama',
+      device.primary_mac) }} {{ field('Pertama tercatat',
+      device.first_seen_at|fmt_dt if device.first_seen_at else none) }} {{
+      field('Terakhir tercatat', device.last_seen_at|fmt_dt if
+      device.last_seen_at else none) }}
+    </dl>
+    {% if latest %}
+    <div class="mt-5 border-t border-slate-100 pt-4">
+      <h3 class="text-xs font-medium text-slate-500 mb-2">
+        Keluhan atau keterangan
+      </h3>
+      <p class="text-sm text-slate-700 whitespace-pre-wrap break-words">
+        {{ latest.issues if latest.issues and latest.issues != 'Tidak ada' else
+        'Tidak ada keluhan tercatat.' }}
+      </p>
+    </div>
+    {% endif %}
+  </section>
+  {% if latest %}
+  <!-- SPESIFIKASI LENGKAP -->
+  <div
+    class="bg-white rounded-xl border border-slate-200 p-5 md:p-6 print-border"
+  >
+    <h2 class="font-semibold text-slate-900 mb-5">Spesifikasi Perangkat</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- CPU -->
+      <div class="spec-group min-w-0">
+        <h3
+          class="text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-100"
         >
-          Saran Penempatan
-        </div>
-        <div class="text-sm font-semibold">{{ suggest.text }}</div>
-        {% if suggest.eligible %}
-        <div class="text-xs mt-1 opacity-80">
-          Kelompok yang cocok untuk spek ini: {% for e in suggest.eligible
-          %}<span class="inline-block px-1.5 py-0.5 rounded bg-white/60 mr-1"
-            >{{ e.label }} ({{ e.total }})</span
-          >{% endfor %}
-        </div>
-        {% endif %}
+          CPU / Prosesor
+        </h3>
+        <dl class="space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Model</dt>
+            <dd class="text-sm font-medium text-right break-words min-w-0">
+              {{ latest.cpu_model or '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Skor PassMark</dt>
+            <dd class="text-sm font-semibold">
+              {{ latest.cpu_passmark or '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Core / Thread</dt>
+            <dd class="text-sm font-medium">
+              {{ latest.cpu_cores or '—' }} / {{ latest.cpu_threads or '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Arsitektur</dt>
+            <dd class="text-sm font-medium">{{ latest.cpu_arch or '—' }}</dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Kecepatan</dt>
+            <dd class="text-sm font-medium">
+              {% if latest.cpu_speed_mhz %}{{ latest.cpu_speed_mhz }} MHz{% else
+              %}—{% endif %}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- RAM -->
+      <div class="spec-group min-w-0">
+        <h3
+          class="text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-100"
+        >
+          RAM
+        </h3>
+        <dl class="space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Kapasitas</dt>
+            <dd class="text-sm font-semibold">
+              {{ (latest.ram_gb ~ ' GB') if latest.ram_gb is defined and
+              latest.ram_gb is not none else '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Tipe</dt>
+            <dd class="text-sm font-medium">{{ latest.ram_type or '—' }}</dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Kecepatan</dt>
+            <dd class="text-sm font-medium">
+              {% if latest.ram_speed_mhz %}{{ latest.ram_speed_mhz }} MHz{% else
+              %}—{% endif %}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Pemakaian saat cek</dt>
+            <dd
+              class="text-sm font-medium {{ 'text-rose-600' if latest.ram_usage_pct is defined and latest.ram_usage_pct is not none and latest.ram_usage_pct > 80 else 'text-amber-600' if latest.ram_usage_pct is defined and latest.ram_usage_pct is not none and latest.ram_usage_pct > 60 else '' }}"
+            >
+              {% if latest.ram_usage_pct is defined and latest.ram_usage_pct is
+              not none %} {{ latest.ram_usage_pct|round(1) }}% {% if
+              latest.ram_usage_gb is defined and latest.ram_usage_gb is not none
+              %} ({{ latest.ram_usage_gb|round(1) }} GB){% endif %} {% else
+              %}—{% endif %}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Storage -->
+      <div class="spec-group min-w-0">
+        <h3
+          class="text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-100"
+        >
+          Penyimpanan
+        </h3>
+        <dl class="space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">SSD</dt>
+            <dd class="text-sm font-medium">
+              {% if latest.ssd_gb %}{{ latest.ssd_gb }} GB{% if latest.ssd_type
+              %} ({{ latest.ssd_type }}){% endif %}{% else %}—{% endif %}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">HDD</dt>
+            <dd class="text-sm font-medium">
+              {% if latest.hdd_gb %}{{ latest.hdd_gb }} GB{% else %}—{% endif %}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Kapasitas Disk OS</dt>
+            <dd class="text-sm font-medium">
+              {% if latest.os_total_gb %}{{ latest.os_total_gb|round(0)|int }}
+              GB{% else %}—{% endif %}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Sisa Disk OS</dt>
+            <dd
+              class="text-sm font-medium {{ 'text-rose-600 font-semibold' if latest.os_free_gb is defined and latest.os_free_gb is not none and latest.os_free_gb < 20 else '' }}"
+            >
+              {% if latest.os_free_gb is defined and latest.os_free_gb is not
+              none %}{{ latest.os_free_gb|round(0)|int }} GB{% else %}—{% endif
+              %}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Kesehatan Disk</dt>
+            <dd
+              class="text-sm font-medium {{ 'text-rose-600 font-semibold' if latest.disk_health_pct is defined and latest.disk_health_pct is not none and latest.disk_health_pct < 50 else 'text-amber-600' if latest.disk_health_pct is defined and latest.disk_health_pct is not none and latest.disk_health_pct < 70 else '' }}"
+            >
+              {% if latest.disk_health_pct is defined and latest.disk_health_pct
+              is not none %}{{ latest.disk_health_pct|round(0)|int }}%{% if
+              latest.disk_health_raw %}
+              <span class="text-slate-400">({{ latest.disk_health_raw }})</span
+              >{% endif %} {% elif latest.disk_health_raw %}{{
+              latest.disk_health_raw }} {% else %}—{% endif %}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Motherboard & RAM (board) -->
+      <div class="spec-group min-w-0">
+        <h3
+          class="text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-100"
+        >
+          Motherboard & Slot RAM
+        </h3>
+        <dl class="space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Motherboard</dt>
+            <dd class="text-sm font-medium text-right break-words min-w-0">
+              {{ latest.motherboard or '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Slot RAM</dt>
+            <dd class="text-sm font-medium">
+              {% if latest.ram_slots_used is defined and latest.ram_slots_used
+              is not none or latest.ram_slots_total is defined and
+              latest.ram_slots_total is not none %} {{ latest.ram_slots_used if
+              latest.ram_slots_used is defined and latest.ram_slots_used is not
+              none else '—' }} / {{ latest.ram_slots_total if
+              latest.ram_slots_total is defined and latest.ram_slots_total is
+              not none else '—' }} terisi {% else %}—{% endif %}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">RAM Maksimum</dt>
+            <dd class="text-sm font-medium">
+              {% if latest.ram_max_gb %}{{ latest.ram_max_gb|round(0)|int }}
+              GB{% else %}—{% endif %}
+            </dd>
+          </div>
+          {% if latest.ram_slots_total and latest.ram_slots_used is defined and
+          latest.ram_slots_used is not none and latest.ram_slots_used <
+          latest.ram_slots_total %}
+          <div class="text-[11px] text-emerald-600 pt-1">
+            Masih ada {{ latest.ram_slots_total - latest.ram_slots_used }} slot
+            kosong untuk tambah RAM.
+          </div>
+          {% endif %}
+        </dl>
+      </div>
+
+      <!-- Keamanan & Windows 11 -->
+      <div class="spec-group min-w-0">
+        <h3
+          class="text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-100"
+        >
+          Keamanan & Windows 11
+        </h3>
+        <dl class="space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">TPM</dt>
+            <dd class="text-sm font-medium">{{ latest.tpm_version or '—' }}</dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Secure Boot</dt>
+            <dd class="text-sm font-medium">
+              {% if latest.secure_boot in (1, '1') %}<span
+                class="text-emerald-600"
+                >Aktif</span
+              >
+              {% elif latest.secure_boot in (0, '0') %}<span
+                class="text-rose-600"
+                >Tidak aktif</span
+              >
+              {% else %}—{% endif %}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Siap Windows 11</dt>
+            <dd class="text-sm font-medium text-right break-words min-w-0">
+              {% if latest.win11_ready in (1, '1') %}<span
+                class="text-emerald-600"
+                >Siap (indikasi)</span
+              >
+              {% elif latest.win11_ready in (0, '0') %}<span
+                class="text-rose-600"
+                >Belum siap</span
+              >
+              {% else %}—{% endif %}
+            </dd>
+          </div>
+          {% if latest.win11_ready in (0, '0') and latest.win11_blockers %}
+          <div class="text-[11px] text-rose-600 pt-1">
+            {{ latest.win11_blockers }}
+          </div>
+          {% endif %}
+        </dl>
+      </div>
+
+      <!-- GPU & Sistem -->
+      <div class="spec-group min-w-0">
+        <h3
+          class="text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-100"
+        >
+          GPU & Sistem
+        </h3>
+        <dl class="space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">GPU</dt>
+            <dd class="text-sm font-medium text-right break-words min-w-0">
+              {{ latest.gpu or '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Sistem Operasi</dt>
+            <dd class="text-sm font-medium text-right break-words min-w-0">
+              {{ latest.os_name or '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Hostname</dt>
+            <dd class="text-sm font-medium font-mono text-right">
+              {{ latest.hostname or '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">MAC Address</dt>
+            <dd class="text-sm font-medium font-mono text-right">
+              {{ latest.mac_address or '—' }}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      {% if latest.device_type == 'laptop' or latest.battery_pct is defined and
+      latest.battery_pct is not none or latest.battery_health_pct is defined and
+      latest.battery_health_pct is not none or latest.battery_wh_full is defined
+      and latest.battery_wh_full is not none or latest.battery_wh_design is
+      defined and latest.battery_wh_design is not none %}
+      <!-- Baterai -->
+      <div class="spec-group min-w-0">
+        <h3
+          class="text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-100"
+        >
+          Baterai
+        </h3>
+        <dl class="space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Daya saat cek</dt>
+            <dd class="text-sm font-medium">
+              {% if latest.battery_pct is defined and latest.battery_pct is not
+              none %}{{ latest.battery_pct|round(0)|int }}%{% else %}—{% endif
+              %}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Kesehatan baterai</dt>
+            <dd
+              class="text-sm font-medium {% if latest.battery_health_pct is defined and latest.battery_health_pct is not none and latest.battery_health_pct < 60 %}text-rose-600{% elif latest.battery_wh_full and latest.battery_wh_design and latest.battery_wh_design > 0 and (latest.battery_wh_full / latest.battery_wh_design * 100) < 60 %}text-rose-600{% endif %}"
+            >
+              {% if latest.battery_health_pct is defined and
+              latest.battery_health_pct is not none %}{{
+              latest.battery_health_pct|round(0)|int }}% {% elif
+              latest.battery_wh_full and latest.battery_wh_design and
+              latest.battery_wh_design > 0 %}{{ (latest.battery_wh_full /
+              latest.battery_wh_design * 100)|round(0)|int }}% {% else %}—{%
+              endif %}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">
+              Kapasitas penuh (Wh)
+            </dt>
+            <dd class="text-sm font-medium">
+              {{ latest.battery_wh_full or '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">
+              Kapasitas desain (Wh)
+            </dt>
+            <dd class="text-sm font-medium">
+              {{ latest.battery_wh_design or '—' }}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      {% endif %}
+      <!-- Informasi Pemeriksaan -->
+      <div class="spec-group min-w-0">
+        <h3
+          class="text-sm font-semibold text-slate-700 mb-3 pb-2 border-b border-slate-100"
+        >
+          Informasi Pemeriksaan
+        </h3>
+        <dl class="space-y-1.5">
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Waktu pemeriksaan</dt>
+            <dd class="text-sm font-medium text-right break-words min-w-0">
+              {{ latest.submitted_at|fmt_dt }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Sumber Data</dt>
+            <dd class="text-sm font-medium">
+              {% if latest.source == 'windows_script' %}Otomatis · Windows {%
+              elif latest.source == 'mac_script' %}Otomatis · macOS {% elif
+              latest.source == 'linux_script' %}Otomatis · Linux {% elif
+              latest.source == 'manual' %}Manual{% else %}{{ latest.source or
+              '—' }}{% endif %}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">No. Aset</dt>
+            <dd class="text-sm font-medium font-mono">
+              {{ latest.asset_no or '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-xs text-slate-500 shrink-0">Nomor Seri</dt>
+            <dd class="text-sm font-medium font-mono">
+              {{ latest.serial_number or '—' }}
+            </dd>
+          </div>
+        </dl>
       </div>
     </div>
   </div>
-  {% endif %}
+  <section
+    class="bg-white rounded-xl border border-slate-200 p-5 md:p-6 print-border"
+  >
+    <h2 class="font-semibold text-slate-900 mb-4">Pengguna Aset</h2>
+    {% if latest.holder_name or latest.employee_id or latest.holder_company or
+    latest.holder_position or latest.holder_location or latest.assigned_at %}
+    <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-5">
+      <div>
+        <dt class="text-xs text-slate-500 mb-1">Nama karyawan</dt>
+        <dd class="text-sm font-medium break-words">
+          {% if latest.employee_id %}<a
+            href="{{ url_for('admin.employee_detail', employee_id=latest.employee_id) }}"
+            class="text-indigo-600 hover:underline"
+            >{{ latest.holder_name or 'Lihat karyawan' }}</a
+          >{% else %}{{ latest.holder_name or '—' }}{% endif %}
+        </dd>
+      </div>
+      {{ field('Jabatan', latest.holder_position) }} {{ field('Perusahaan
+      karyawan', latest.holder_company) }} {{ field('Lokasi penempatan
+      karyawan', latest.holder_location) }} {{ field('Tanggal penyerahan',
+      latest.assigned_at|fmt_dt(False) if latest.assigned_at else none) }}
+    </dl>
+    {% else %}
+    <p class="text-sm text-slate-500">Belum ada informasi pengguna aset.</p>
+    {% endif %}
+  </section>
+  <section
+    class="bg-white rounded-xl border border-slate-200 p-5 md:p-6 print-border"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <h2 class="font-semibold text-slate-900">Penilaian Kelayakan</h2>
+      {% if has_score %}
+      <span
+        class="text-sm font-semibold {{ 'text-emerald-700' if latest.status == 'eligible' else 'text-amber-700' if latest.status == 'upgrade' else 'text-rose-700' if latest.status == 'replace' else 'text-slate-500' }}"
+        >{{ status_label.get(latest.status, latest.status or 'Belum dinilai')
+        }}</span
+      >
+      {% else %}<span class="text-sm text-slate-500">Belum dinilai</span>{%
+      endif %}
+    </div>
+    {% if has_score %}
+    <!-- Skor breakdown -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5">
+      <div>
+        <div class="text-slate-400 text-xs">Spesifikasi</div>
+        <div class="font-bold text-xl">
+          {{ latest.score_spec if latest.score_spec is defined and
+          latest.score_spec is not none else '—' }}
+        </div>
+      </div>
+      <div>
+        <div class="text-slate-400 text-xs">Beban kerja</div>
+        <div class="font-bold text-xl">
+          {{ latest.score_load if latest.score_load is defined and
+          latest.score_load is not none else '—' }}
+        </div>
+      </div>
+      <div>
+        <div class="text-slate-400 text-xs">Total</div>
+        <div class="font-bold text-xl text-indigo-600">
+          {{ latest.score_total if latest.score_total is defined and
+          latest.score_total is not none else '—' }}
+        </div>
+      </div>
+      <div>
+        <div class="text-slate-400 text-xs">Est. penggantian</div>
+        <div class="font-bold text-xl">{{ latest.eol_year or '—' }}</div>
+      </div>
+    </div>
 
+    <!-- Standar skor -->
+    <div class="flex gap-1.5 flex-wrap mb-3">
+      <span
+        class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-semibold"
+        >≥70 Layak</span
+      >
+      <span
+        class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-[10px] font-semibold"
+        >45–69 Upgrade</span
+      >
+      <span
+        class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-[10px] font-semibold"
+        >≤44 Ganti</span
+      >
+    </div>
+
+    <!-- Profil kelompok kerja -->
+    {% set wg = latest.work_group %} {% set prof = profiles.get(wg) %} {% if
+    prof %}
+    <div
+      class="bg-slate-50 border border-slate-100 rounded-lg p-3 mb-3 text-xs"
+    >
+      <div class="text-slate-500 font-semibold mb-1.5">
+        Parameter kelompok: {{ group_label(latest) }}
+      </div>
+      <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-600">
+        <div>
+          CPU min: <span class="font-semibold">{{ prof.cpu_floor }}</span> PM
+        </div>
+        <div>
+          CPU ideal:
+          <span class="font-semibold">{{ prof.cpu_ideal }}</span> PM
+        </div>
+        <div>
+          RAM min: <span class="font-semibold">{{ prof.ram_min }}</span> GB
+        </div>
+        <div>
+          RAM ideal:
+          <span class="font-semibold">{{ prof.ram_ideal }}</span> GB
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Pemakaian RAM -->
+    {% if latest.ram_usage_pct is defined and latest.ram_usage_pct is not none
+    %}
+    <div class="text-xs text-slate-500 mb-3">
+      Pemakaian RAM saat cek:
+      <span
+        class="font-semibold {{ 'text-rose-600' if latest.ram_usage_pct > 80 else 'text-amber-600' if latest.ram_usage_pct > 60 else 'text-emerald-600' }}"
+      >
+        {{ latest.ram_usage_pct|round(1) }}%
+      </span>
+      <span class="text-slate-400">
+        ({{ 'sangat tinggi' if latest.ram_usage_pct > 90 else 'tinggi' if
+        latest.ram_usage_pct > 80 else 'sedang' if latest.ram_usage_pct > 60
+        else 'minimal / normal' }})
+      </span>
+    </div>
+    {% endif %}
+
+    <!-- Catatan & alasan -->
+    {% if latest._reasons %}
+    <div>
+      <div class="text-xs text-slate-400 font-semibold mb-1.5">
+        Catatan & Alasan
+      </div>
+      <ul class="text-xs text-slate-600 space-y-1">
+        {% for r in latest._reasons %}
+        <li class="flex gap-1.5 items-start">
+          <span class="text-amber-500 mt-0.5 shrink-0">▸</span>
+          <span>{{ r }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% else %}
+    <p class="text-xs text-slate-400">Tidak ada catatan khusus.</p>
+    {% endif %} {% else %}
+    <p class="text-sm text-slate-500">
+      Belum ada hasil penilaian kelayakan untuk aset ini.
+    </p>
+    {% endif %}
+  </section>
+  {% if has_score %}
   <!-- INSIGHT / KESIMPULAN -->
   {% if insights %} {% set tone_dot =
   {'good':'bg-emerald-500','warn':'bg-amber-500','bad':'bg-rose-500','neutral':'bg-slate-400'}
@@ -164,18 +728,20 @@ endblock %} {% block head %}
   <div
     class="bg-white rounded-xl border border-slate-200 p-5 mb-4 print-border"
   >
-    <h2 class="text-xs font-bold uppercase text-slate-400 mb-3">
-      Kesimpulan & Insight
+    <h2 class="font-semibold text-slate-900 mb-4">
+      Analisis &amp; Rekomendasi
     </h2>
     <div
-      class="rounded-xl border {{ head_bg[insights.tone] }} p-3 mb-4 text-sm font-semibold"
+      class="rounded-xl border {{ head_bg.get(insights.tone, head_bg['neutral']) }} p-3 mb-4 text-sm font-semibold"
     >
       {{ insights.verdict }}
     </div>
 
     {# Vonis 2 sumbu: Skor Optimal (spek) vs Beban Nyata #} {% if
     insights.two_axis %} {% set ta = insights.two_axis %}
-    <div class="rounded-xl border {{ head_bg[ta.tone] }} p-3 mb-4">
+    <div
+      class="rounded-xl border {{ head_bg.get(ta.tone, head_bg['neutral']) }} p-3 mb-4"
+    >
       <div class="flex items-center gap-2 mb-1.5">
         <span
           class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded {{ 'bg-emerald-100 text-emerald-700' if ta.spec_ok else 'bg-rose-100 text-rose-700' }}"
@@ -198,10 +764,11 @@ endblock %} {% block head %}
           {% for c in insights.components %}
           <li class="flex gap-2 items-start text-xs">
             <span
-              class="w-1.5 h-1.5 rounded-full {{ tone_dot[c.tone] }} mt-1.5 shrink-0"
+              class="w-1.5 h-1.5 rounded-full {{ tone_dot.get(c.tone, tone_dot['neutral']) }} mt-1.5 shrink-0"
             ></span>
             <span
-              ><span class="font-semibold {{ tone_txt[c.tone] }}"
+              ><span
+                class="font-semibold {{ tone_txt.get(c.tone, tone_txt['neutral']) }}"
                 >{{ c.label }}:</span
               >
               <span class="text-slate-600">{{ c.text }}</span></span
@@ -230,587 +797,47 @@ endblock %} {% block head %}
     </div>
   </div>
   {% endif %}
-
-  <!-- ROW 1: Penilaian + Pemegang -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-    <!-- PENILAIAN -->
-    <div class="bg-white rounded-xl border border-slate-200 p-5">
-      <h2 class="text-xs font-bold uppercase text-slate-400 mb-3">
-        Penilaian Kelayakan
-      </h2>
-
-      <!-- Skor breakdown -->
-      <div class="flex gap-5 mb-3">
-        <div>
-          <div class="text-slate-400 text-xs">Spek</div>
-          <div class="font-bold text-xl">
-            {{ latest.score_spec if latest.score_spec is not none else '—' }}
-          </div>
-        </div>
-        <div>
-          <div class="text-slate-400 text-xs">Beban</div>
-          <div class="font-bold text-xl">
-            {{ latest.score_load if latest.score_load is not none else '—' }}
-          </div>
-        </div>
-        <div>
-          <div class="text-slate-400 text-xs">Total</div>
-          <div class="font-bold text-xl text-indigo-600">
-            {{ latest.score_total if latest.score_total is not none else '—' }}
-          </div>
-        </div>
-        <div>
-          <div class="text-slate-400 text-xs">Est. Pensiun</div>
-          <div class="font-bold text-xl">{{ latest.eol_year or '—' }}</div>
-        </div>
-      </div>
-
-      <!-- Standar skor -->
-      <div class="flex gap-1.5 flex-wrap mb-3">
-        <span
-          class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-semibold"
-          >≥70 Layak</span
-        >
-        <span
-          class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-[10px] font-semibold"
-          >45–69 Upgrade</span
-        >
-        <span
-          class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-[10px] font-semibold"
-          >≤44 Ganti</span
-        >
-      </div>
-
-      <!-- Profil kelompok kerja -->
-      {% set wg = latest.work_group %} {% set prof = profiles.get(wg) %} {% if
-      prof %}
-      <div
-        class="bg-slate-50 border border-slate-100 rounded-lg p-3 mb-3 text-xs"
-      >
-        <div class="text-slate-500 font-semibold mb-1.5">
-          Parameter kelompok: {{ group_label(latest) }}
-        </div>
-        <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-600">
-          <div>
-            CPU min: <span class="font-semibold">{{ prof.cpu_floor }}</span> PM
-          </div>
-          <div>
-            CPU ideal:
-            <span class="font-semibold">{{ prof.cpu_ideal }}</span> PM
-          </div>
-          <div>
-            RAM min: <span class="font-semibold">{{ prof.ram_min }}</span> GB
-          </div>
-          <div>
-            RAM ideal:
-            <span class="font-semibold">{{ prof.ram_ideal }}</span> GB
-          </div>
-        </div>
-      </div>
-      {% endif %}
-
-      <!-- Pemakaian RAM -->
-      {% if latest.ram_usage_pct is not none %}
-      <div class="text-xs text-slate-500 mb-3">
-        Pemakaian RAM saat cek:
-        <span
-          class="font-semibold {{ 'text-rose-600' if latest.ram_usage_pct > 80 else 'text-amber-600' if latest.ram_usage_pct > 60 else 'text-emerald-600' }}"
-        >
-          {{ latest.ram_usage_pct|round(1) }}%
-        </span>
-        <span class="text-slate-400">
-          ({{ 'sangat tinggi' if latest.ram_usage_pct > 90 else 'tinggi' if
-          latest.ram_usage_pct > 80 else 'sedang' if latest.ram_usage_pct > 60
-          else 'minimal / normal' }})
-        </span>
-      </div>
-      {% endif %}
-
-      <!-- Catatan & alasan -->
-      {% if latest._reasons %}
+  <!-- SARAN PENEMPATAN (rightsizing) -->
+  {% if suggest and suggest.text %}
+  <div
+    class="rounded-xl border p-4 mb-4 {% if suggest.suggestion %}bg-sky-50 border-sky-200 text-sky-900{% else %}bg-rose-50 border-rose-200 text-rose-900{% endif %}"
+  >
+    <div class="flex items-start gap-2">
+      {{ icon('arrows-swap', 'w-5 h-5 shrink-0 mt-0.5') }}
       <div>
-        <div class="text-xs text-slate-400 font-semibold mb-1.5">
-          Catatan & Alasan
+        <div
+          class="text-xs font-bold uppercase tracking-wide opacity-70 mb-0.5"
+        >
+          Saran penempatan aset
         </div>
-        <ul class="text-xs text-slate-600 space-y-1">
-          {% for r in latest._reasons %}
-          <li class="flex gap-1.5 items-start">
-            <span class="text-amber-500 mt-0.5 shrink-0">▸</span>
-            <span>{{ r }}</span>
-          </li>
-          {% endfor %}
-        </ul>
-      </div>
-      {% else %}
-      <p class="text-xs text-slate-400">Tidak ada catatan khusus.</p>
-      {% endif %}
-    </div>
-
-    <!-- PEMEGANG & KONDISI -->
-    <div class="bg-white rounded-xl border border-slate-200 p-5">
-      <h2 class="text-xs font-bold uppercase text-slate-400 mb-3">
-        Data Aset, Pengguna & Kondisi
-      </h2>
-      <dl class="text-sm space-y-2">
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Jenis Perangkat</dt>
-          <dd class="font-medium text-right">{{ labels.label(labels.DEVICE_TYPE, latest.device_type, '—') }}</dd>
-        </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Perusahaan Aset</dt>
-          <dd class="font-medium text-right">{{ latest.asset_company or '—' }}</dd>
-        </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Lokasi Aset</dt>
-          <dd class="font-medium text-right">{{ latest.asset_location or '—' }}</dd>
-        </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Status Aset</dt>
-          <dd class="font-medium text-right">{{ labels.label(labels.ASSET_STATUS, latest.asset_status, '—') }}</dd>
-        </div>
-        <div class="flex justify-between gap-2 pt-2 border-t border-slate-100">
-          <dt class="text-slate-500 shrink-0">Nama Pengguna</dt>
-          <dd class="font-medium text-right">
-            {{ latest.holder_name or 'Belum ada pengguna' }}
-          </dd>
-        </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Jabatan</dt>
-          <dd class="font-medium text-right">
-            {{ latest.holder_position or '—' }}
-          </dd>
-        </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Perusahaan</dt>
-          <dd class="font-medium text-right">
-            {{ latest.holder_company or '—' }}
-          </dd>
-        </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Lokasi Penempatan</dt>
-          <dd class="font-medium text-right">
-            {{ latest.holder_location or '—' }}
-          </dd>
-        </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Tanggal Penyerahan</dt>
-          <dd class="font-medium text-right">{{ latest.assigned_at | fmt_dt(False) if latest.assigned_at else '—' }}</dd>
-        </div>
-        <div class="flex justify-between gap-2 pt-2 border-t border-slate-100">
-          <dt class="text-slate-500 shrink-0">Kategori Kebutuhan Kerja</dt>
-          <dd class="font-medium text-right">{{ group_label(latest) if latest.work_group else 'Belum ditentukan' }}</dd>
-        </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Kepemilikan</dt>
-          <dd class="font-medium text-right">
-            {{ labels.label(labels.OWNERSHIP, latest.laptop_status, '—') }}
-          </dd>
-        </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Kondisi Fisik</dt>
-          <dd class="font-medium">
-            {% if latest.physical_condition == 'good' %}<span
-              class="text-emerald-600"
-              >Baik</span
-            >
-            {% elif latest.physical_condition == 'fair' %}<span
-              class="text-amber-600"
-              >Cukup</span
-            >
-            {% elif latest.physical_condition == 'poor' %}<span
-              class="text-rose-600"
-              >Rusak</span
-            >
-            {% else %}—{% endif %}
-          </dd>
-        </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Kelengkapan</dt>
-          <dd class="text-xs font-medium text-right">
-            {{ latest.accessories or '—' }}
-          </dd>
-        </div>
-        <div class="flex justify-between gap-2">
-          <dt class="text-slate-500 shrink-0">Tahun Pembelian</dt>
-          <dd class="font-medium">{{ latest.purchase_year or '—' }}</dd>
-        </div>
-        {% if latest.issues and latest.issues != 'Tidak ada' %}
-        <div class="pt-2 border-t border-slate-100">
-          <dt class="text-xs text-slate-500 mb-1">Kerusakan / Keluhan</dt>
-          <dd class="text-xs bg-rose-50 text-rose-700 rounded-lg p-2">
-            {{ latest.issues }}
-          </dd>
+        <div class="text-sm font-semibold">{{ suggest.text }}</div>
+        {% if suggest.eligible %}
+        <div class="text-xs mt-1 opacity-80">
+          Kelompok yang cocok untuk spek ini: {% for e in suggest.eligible
+          %}<span class="inline-block px-1.5 py-0.5 rounded bg-white/60 mr-1"
+            >{{ e.label }} ({{ e.total }})</span
+          >{% endfor %}
         </div>
         {% endif %}
-        <div class="flex justify-between gap-2 pt-2 border-t border-slate-100">
-          <dt class="text-xs text-slate-400 shrink-0">Sumber Data</dt>
-          <dd class="text-xs font-medium">
-            {% if latest.source == 'windows_script' %}Script Windows {% elif
-            latest.source == 'mac_script' %}Script Mac {% elif latest.source ==
-            'linux_script' %}Script Linux {% else %}Manual{% endif %}
-          </dd>
-        </div>
-      </dl>
-    </div>
-  </div>
-
-  <!-- SPESIFIKASI LENGKAP -->
-  <div class="bg-white rounded-xl border border-slate-200 p-5 mb-4">
-    <h2 class="text-xs font-bold uppercase text-slate-400 mb-4">
-      Spesifikasi Lengkap
-    </h2>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-      <!-- CPU -->
-      <div>
-        <h3
-          class="text-[11px] font-bold uppercase text-slate-400 mb-2 pb-1 border-b border-slate-100"
-        >
-          CPU / Prosesor
-        </h3>
-        <dl class="space-y-1.5">
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Model</dt>
-            <dd class="text-xs font-medium text-right">
-              {{ latest.cpu_model or '—' }}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Skor PassMark</dt>
-            <dd class="text-xs font-semibold">
-              {{ latest.cpu_passmark or '—' }}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Core / Thread</dt>
-            <dd class="text-xs font-medium">
-              {{ latest.cpu_cores or '—' }} / {{ latest.cpu_threads or '—' }}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Arsitektur</dt>
-            <dd class="text-xs font-medium">{{ latest.cpu_arch or '—' }}</dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Kecepatan</dt>
-            <dd class="text-xs font-medium">
-              {% if latest.cpu_speed_mhz %}{{ latest.cpu_speed_mhz }} MHz{% else
-              %}—{% endif %}
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      <!-- RAM -->
-      <div>
-        <h3
-          class="text-[11px] font-bold uppercase text-slate-400 mb-2 pb-1 border-b border-slate-100"
-        >
-          RAM
-        </h3>
-        <dl class="space-y-1.5">
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Kapasitas</dt>
-            <dd class="text-xs font-semibold">{{ latest.ram_gb or '—' }} GB</dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Tipe</dt>
-            <dd class="text-xs font-medium">{{ latest.ram_type or '—' }}</dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Kecepatan</dt>
-            <dd class="text-xs font-medium">
-              {% if latest.ram_speed_mhz %}{{ latest.ram_speed_mhz }} MHz{% else
-              %}—{% endif %}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Pemakaian saat cek</dt>
-            <dd
-              class="text-xs font-medium {{ 'text-rose-600' if latest.ram_usage_pct is not none and latest.ram_usage_pct > 80 else 'text-amber-600' if latest.ram_usage_pct is not none and latest.ram_usage_pct > 60 else '' }}"
-            >
-              {% if latest.ram_usage_pct is not none %} {{
-              latest.ram_usage_pct|round(1) }}% {% if latest.ram_usage_gb is not
-              none %} ({{ latest.ram_usage_gb|round(1) }} GB){% endif %} {% else
-              %}—{% endif %}
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      <!-- Storage -->
-      <div>
-        <h3
-          class="text-[11px] font-bold uppercase text-slate-400 mb-2 pb-1 border-b border-slate-100"
-        >
-          Penyimpanan
-        </h3>
-        <dl class="space-y-1.5">
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">SSD</dt>
-            <dd class="text-xs font-medium">
-              {% if latest.ssd_gb %}{{ latest.ssd_gb }} GB{% if latest.ssd_type
-              %} ({{ latest.ssd_type }}){% endif %}{% else %}—{% endif %}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">HDD</dt>
-            <dd class="text-xs font-medium">
-              {% if latest.hdd_gb %}{{ latest.hdd_gb }} GB{% else %}—{% endif %}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Kapasitas Disk OS</dt>
-            <dd class="text-xs font-medium">
-              {% if latest.os_total_gb %}{{ latest.os_total_gb|round(0)|int }}
-              GB{% else %}—{% endif %}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Sisa Disk OS</dt>
-            <dd
-              class="text-xs font-medium {{ 'text-rose-600 font-semibold' if latest.os_free_gb is not none and latest.os_free_gb < 20 else '' }}"
-            >
-              {% if latest.os_free_gb is not none %}{{
-              latest.os_free_gb|round(0)|int }} GB{% else %}—{% endif %}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Kesehatan Disk</dt>
-            <dd
-              class="text-xs font-medium {{ 'text-rose-600 font-semibold' if latest.disk_health_pct is not none and latest.disk_health_pct < 50 else 'text-amber-600' if latest.disk_health_pct is not none and latest.disk_health_pct < 70 else '' }}"
-            >
-              {% if latest.disk_health_pct is not none %}{{
-              latest.disk_health_pct|round(0)|int }}%{% if
-              latest.disk_health_raw %}
-              <span class="text-slate-400">({{ latest.disk_health_raw }})</span
-              >{% endif %} {% elif latest.disk_health_raw %}{{
-              latest.disk_health_raw }} {% else %}—{% endif %}
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      <!-- Motherboard & RAM (board) -->
-      <div>
-        <h3
-          class="text-[11px] font-bold uppercase text-slate-400 mb-2 pb-1 border-b border-slate-100"
-        >
-          Motherboard & Slot RAM
-        </h3>
-        <dl class="space-y-1.5">
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Motherboard</dt>
-            <dd class="text-xs font-medium text-right">
-              {{ latest.motherboard or '—' }}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Slot RAM</dt>
-            <dd class="text-xs font-medium">
-              {% if latest.ram_slots_used is not none or latest.ram_slots_total
-              is not none %} {{ latest.ram_slots_used if latest.ram_slots_used
-              is not none else '—' }} / {{ latest.ram_slots_total if
-              latest.ram_slots_total is not none else '—' }} terisi {% else
-              %}—{% endif %}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">RAM Maksimum</dt>
-            <dd class="text-xs font-medium">
-              {% if latest.ram_max_gb %}{{ latest.ram_max_gb|round(0)|int }}
-              GB{% else %}—{% endif %}
-            </dd>
-          </div>
-          {% if latest.ram_slots_total and latest.ram_slots_used is not none and
-          latest.ram_slots_used < latest.ram_slots_total %}
-          <div class="text-[11px] text-emerald-600 pt-1">
-            Masih ada {{ latest.ram_slots_total - latest.ram_slots_used }} slot
-            kosong untuk tambah RAM.
-          </div>
-          {% endif %}
-        </dl>
-      </div>
-
-      <!-- Keamanan & Windows 11 -->
-      <div>
-        <h3
-          class="text-[11px] font-bold uppercase text-slate-400 mb-2 pb-1 border-b border-slate-100"
-        >
-          Keamanan & Windows 11
-        </h3>
-        <dl class="space-y-1.5">
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">TPM</dt>
-            <dd class="text-xs font-medium">{{ latest.tpm_version or '—' }}</dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Secure Boot</dt>
-            <dd class="text-xs font-medium">
-              {% if latest.secure_boot in (1, '1') %}<span
-                class="text-emerald-600"
-                >Aktif</span
-              >
-              {% elif latest.secure_boot in (0, '0') %}<span
-                class="text-rose-600"
-                >Tidak aktif</span
-              >
-              {% else %}—{% endif %}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Siap Windows 11</dt>
-            <dd class="text-xs font-medium text-right">
-              {% if latest.win11_ready in (1, '1') %}<span
-                class="text-emerald-600"
-                >Siap (indikasi)</span
-              >
-              {% elif latest.win11_ready in (0, '0') %}<span
-                class="text-rose-600"
-                >Belum siap</span
-              >
-              {% else %}—{% endif %}
-            </dd>
-          </div>
-          {% if latest.win11_ready in (0, '0') and latest.win11_blockers %}
-          <div class="text-[11px] text-rose-600 pt-1">
-            {{ latest.win11_blockers }}
-          </div>
-          {% endif %}
-        </dl>
-      </div>
-
-      <!-- GPU & Sistem -->
-      <div>
-        <h3
-          class="text-[11px] font-bold uppercase text-slate-400 mb-2 pb-1 border-b border-slate-100"
-        >
-          GPU & Sistem
-        </h3>
-        <dl class="space-y-1.5">
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">GPU</dt>
-            <dd class="text-xs font-medium text-right">
-              {{ latest.gpu or '—' }}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Sistem Operasi</dt>
-            <dd class="text-xs font-medium text-right">
-              {{ latest.os_name or '—' }}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Hostname</dt>
-            <dd class="text-xs font-medium font-mono text-right">
-              {{ latest.hostname or '—' }}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">MAC Address</dt>
-            <dd class="text-xs font-medium font-mono text-right">
-              {{ latest.mac_address or '—' }}
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      <!-- Baterai -->
-      <div>
-        <h3
-          class="text-[11px] font-bold uppercase text-slate-400 mb-2 pb-1 border-b border-slate-100"
-        >
-          Baterai
-        </h3>
-        <dl class="space-y-1.5">
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Daya saat cek</dt>
-            <dd class="text-xs font-medium">
-              {% if latest.battery_pct is not none %}{{
-              latest.battery_pct|round(0)|int }}%{% else %}—{% endif %}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Kesehatan baterai</dt>
-            <dd
-              class="text-xs font-medium {% if latest.battery_health_pct is not none and latest.battery_health_pct < 60 %}text-rose-600{% elif latest.battery_wh_full and latest.battery_wh_design and latest.battery_wh_design > 0 and (latest.battery_wh_full / latest.battery_wh_design * 100) < 60 %}text-rose-600{% endif %}"
-            >
-              {% if latest.battery_health_pct is not none %}{{
-              latest.battery_health_pct|round(0)|int }}% {% elif
-              latest.battery_wh_full and latest.battery_wh_design and
-              latest.battery_wh_design > 0 %}{{ (latest.battery_wh_full /
-              latest.battery_wh_design * 100)|round(0)|int }}% {% else %}—{%
-              endif %}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">
-              Kapasitas penuh (Wh)
-            </dt>
-            <dd class="text-xs font-medium">
-              {{ latest.battery_wh_full or '—' }}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">
-              Kapasitas desain (Wh)
-            </dt>
-            <dd class="text-xs font-medium">
-              {{ latest.battery_wh_design or '—' }}
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      <!-- Info Pengisian -->
-      <div>
-        <h3
-          class="text-[11px] font-bold uppercase text-slate-400 mb-2 pb-1 border-b border-slate-100"
-        >
-          Info Pengisian
-        </h3>
-        <dl class="space-y-1.5">
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Waktu Pengisian</dt>
-            <dd class="text-xs font-medium text-right">
-              {{ latest.submitted_at|fmt_dt }}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Sumber Data</dt>
-            <dd class="text-xs font-medium">
-              {% if latest.source == 'windows_script' %}Script Windows {% elif
-              latest.source == 'mac_script' %}Script Mac {% elif latest.source
-              == 'linux_script' %}Script Linux {% else %}Manual{% endif %}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">No. Aset</dt>
-            <dd class="text-xs font-medium font-mono">
-              {{ latest.asset_no or '—' }}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-xs text-slate-400 shrink-0">Nomor Seri</dt>
-            <dd class="text-xs font-medium font-mono">
-              {{ latest.serial_number or '—' }}
-            </dd>
-          </div>
-        </dl>
       </div>
     </div>
   </div>
-
+  {% endif %} {% endif %} {% else %}
+  <section
+    class="bg-white rounded-xl border border-slate-200 p-6 text-sm text-slate-500"
+  >
+    Belum ada data spesifikasi atau pemeriksaan perangkat.
+  </section>
   {% endif %}
-
   <!-- RIWAYAT -->
   <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
     <div
       class="px-5 py-3 border-b border-slate-200 font-semibold text-slate-700 text-sm flex items-center gap-2"
     >
-      {{ icon('clock', 'w-4 h-4 text-slate-400') }} Riwayat Pengisian ({{
+      {{ icon('clock', 'w-4 h-4 text-slate-400') }} Riwayat Pemeriksaan ({{
       submissions|length }})
       <span class="font-normal text-xs text-slate-400 ml-1"
-        >— skor & status di atas dihitung dari pengisian TERKINI</span
+        >— data terbaru ditampilkan di atas</span
       >
     </div>
     <div class="overflow-x-auto">
@@ -820,15 +847,15 @@ endblock %} {% block head %}
         >
           <tr>
             <th class="px-4 py-2 whitespace-nowrap">Waktu</th>
-            <th class="px-4 py-2">Nama</th>
+            <th class="px-4 py-2">Pengguna</th>
             <th class="px-4 py-2">Jabatan / Perusahaan</th>
-            <th class="px-4 py-2">Kelompok</th>
+            <th class="px-4 py-2">Kebutuhan kerja</th>
             <th class="px-4 py-2">RAM</th>
             <th class="px-4 py-2">Pemakaian RAM</th>
-            <th class="px-4 py-2 text-center">Spek</th>
-            <th class="px-4 py-2 text-center">Beban</th>
+            <th class="px-4 py-2 text-center">Spesifikasi</th>
+            <th class="px-4 py-2 text-center">Beban kerja</th>
             <th class="px-4 py-2 text-center">Total</th>
-            <th class="px-4 py-2 text-center">Status</th>
+            <th class="px-4 py-2 text-center">Kelayakan</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -846,7 +873,7 @@ endblock %} {% block head %}
                 >TERKINI</span
               >{% endif %} {% if ganti_pemegang %}<span
                 class="ml-1 px-1.5 py-px rounded bg-amber-100 text-amber-700 text-[9px] font-bold align-middle"
-                >GANTI PEMEGANG</span
+                >PENGGUNA BERUBAH</span
               >{% endif %}
             </td>
             <td class="px-4 py-2 font-medium text-sm">
@@ -860,36 +887,51 @@ endblock %} {% block head %}
             <td class="px-4 py-2 text-xs text-slate-500">
               {{ s.holder_position or '—' }} {% if ganti_jabatan %}<span
                 class="ml-1 px-1 py-px rounded bg-amber-50 text-amber-700 text-[9px] font-bold align-middle"
-                >ganti jabatan</span
+                >jabatan berubah</span
               >{% endif %} {% if s.holder_company %}<br /><span
                 class="text-slate-400"
                 >{{ s.holder_company }}</span
               >{% endif %}
             </td>
             <td class="px-4 py-2 text-xs">{{ group_label(s) }}</td>
-            <td class="px-4 py-2 text-xs">{{ s.ram_gb or '—' }} GB</td>
+            <td class="px-4 py-2 text-xs">
+              {{ (s.ram_gb ~ ' GB') if s.ram_gb is defined and s.ram_gb is not
+              none else '—' }}
+            </td>
             <td
-              class="px-4 py-2 text-xs {{ 'text-rose-600 font-semibold' if s.ram_usage_pct is not none and s.ram_usage_pct > 80 else 'text-amber-600' if s.ram_usage_pct is not none and s.ram_usage_pct > 60 else '' }}"
+              class="px-4 py-2 text-xs {{ 'text-rose-600 font-semibold' if s.ram_usage_pct is defined and s.ram_usage_pct is not none and s.ram_usage_pct > 80 else 'text-amber-600' if s.ram_usage_pct is defined and s.ram_usage_pct is not none and s.ram_usage_pct > 60 else '' }}"
             >
-              {% if s.ram_usage_pct is not none %}{{
-              s.ram_usage_pct|round(0)|int }}%{% else %}—{% endif %}
+              {% if s.ram_usage_pct is defined and s.ram_usage_pct is not none
+              %}{{ s.ram_usage_pct|round(0)|int }}%{% else %}—{% endif %}
             </td>
             <td class="px-4 py-2 text-center text-xs">
-              {{ s.score_spec if s.score_spec is not none else '—' }}
+              {{ s.score_spec if s.score_spec is defined and s.score_spec is not
+              none else '—' }}
             </td>
             <td class="px-4 py-2 text-center text-xs">
-              {{ s.score_load if s.score_load is not none else '—' }}
+              {{ s.score_load if s.score_load is defined and s.score_load is not
+              none else '—' }}
             </td>
             <td class="px-4 py-2 text-center font-bold text-indigo-600">
-              {{ s.score_total if s.score_total is not none else '—' }}
+              {{ s.score_total if s.score_total is defined and s.score_total is
+              not none else '—' }}
             </td>
             <td class="px-4 py-2 text-center">
               {% set st = s.status %}
               <span
                 class="px-2 py-0.5 rounded-full text-xs font-semibold {% if st=='eligible' %}bg-emerald-50 text-emerald-700{% elif st=='upgrade' %}bg-amber-50 text-amber-700{% elif st=='replace' %}bg-rose-50 text-rose-700{% else %}bg-slate-100 text-slate-500{% endif %}"
               >
-                {{ status_label.get(st, st or '—') }}
+                {{ status_label.get(st, st or 'Belum dinilai') }}
               </span>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td
+              colspan="10"
+              class="px-4 py-8 text-center text-sm text-slate-500"
+            >
+              Belum ada riwayat pemeriksaan.
             </td>
           </tr>
           {% endfor %}
@@ -897,27 +939,19 @@ endblock %} {% block head %}
       </table>
     </div>
   </div>
-</div>
-
+</main>
+{% endblock %} {% block scripts %} {{ super() }}
 <script>
-  function salinLinkPublik() {
-    const url =
-      "{{ url_for('public.public_detail', device_id=device.id, _external=True) }}";
-    const btn = document.getElementById("btn-salin");
-    const original = btn.innerHTML;
-    const done = () => {
-      btn.innerHTML = '<span class="text-emerald-600">✓ Link tersalin</span>';
-      setTimeout(() => {
-        btn.innerHTML = original;
-      }, 2000);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard
-        .writeText(url)
-        .then(done)
-        .catch(() => prompt("Salin link ini:", url));
-    } else {
-      prompt("Salin link ini:", url);
+  async function salinLinkPublik() {
+    const url = {{ url_for('public.public_detail', device_id=device.id, _external=True)|tojson }};
+    const btn = document.getElementById('btn-salin');
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(url);
+      btn.textContent = 'Tautan tersalin';
+      setTimeout(() => { btn.textContent = 'Salin tautan publik'; }, 2000);
+    } catch (e) {
+      window.prompt('Salin tautan berikut:', url);
     }
   }
 </script>

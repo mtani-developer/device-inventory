@@ -1,67 +1,84 @@
-{% extends "base.html" %} {% block title %}Dashboard Inventaris Laptop — M
-Group{% endblock %} {% block head %}<style>
+{% extends "base.html" %} {% from "components/ui.html" import pill,
+status_badge, asset_status_badge, ownership_badge %} {% block title %}Inventaris
+IT — M Group{% endblock %} {% block head %} {{ super() }}
+<style>
   [x-cloak] {
     display: none !important;
-  }</style
->{% endblock %} {% block content %}
-<div class="container mx-auto px-4 py-8 max-w-6xl">
-  <div class="flex items-center justify-between mb-6">
-    <div class="flex items-center gap-3">
-      <span
-        class="flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600"
-      >
-        {{ icon('chart-bar', 'w-6 h-6') }}
-      </span>
-      <div>
-        <h1 class="text-2xl font-bold text-slate-900">
-          Dashboard Inventaris Laptop
-        </h1>
-        <p class="text-sm text-slate-500">
-          Kondisi terbaru per laptop & karyawan (M Group)
-        </p>
-      </div>
+  }
+</style>
+{% endblock %} {% block content %}
+<div class="mx-auto max-w-screen-2xl px-4 sm:px-6 py-6 md:py-8">
+  <header class="flex flex-wrap items-center justify-between gap-4 mb-5">
+    <div>
+      <p class="text-xs font-medium text-slate-500 mb-1">
+        M Group · Administrasi IT
+      </p>
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900">
+        Inventaris IT
+      </h1>
     </div>
-    <div class="flex gap-2 flex-wrap">
+    <div class="flex flex-wrap items-center gap-2">
       <a
-        href="{{ url_for('admin.scoring_page') }}"
-        class="inline-flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 text-sm font-medium px-4 py-2 rounded-lg hover:bg-slate-50"
+        href="{{ request.script_root }}/"
+        class="inline-flex items-center bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg"
+        >Tambah Aset</a
       >
-        {{ icon('cog', 'w-4 h-4') }} Parameter Skoring
-      </a>
-      <form
-        method="POST"
-        action="{{ url_for('admin.recalc_all') }}"
-        onsubmit="
-          return confirm(
-            'Hitung ulang skor SEMUA submission sesuai parameter terbaru?',
-          );
-        "
+      <div
+        class="relative"
+        x-data="{ open: false }"
+        @click.outside="open = false"
+        @keydown.escape.window="open = false"
       >
         <button
-          class="inline-flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 text-sm font-medium px-4 py-2 rounded-lg hover:bg-slate-50"
+          type="button"
+          @click="open = !open"
+          :aria-expanded="open"
+          aria-haspopup="menu"
+          class="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 text-sm font-medium px-4 py-2 rounded-lg hover:bg-slate-50"
         >
-          ↻ Hitung ulang semua
+          Ekspor <span aria-hidden="true">⌄</span>
         </button>
-      </form>
-      <a
-        href="{{ url_for('admin.report') }}"
-        class="inline-flex items-center gap-1.5 border border-slate-200 bg-white text-slate-600 text-sm font-medium px-4 py-2 rounded-lg hover:bg-slate-50"
-      >
-        {{ icon('document', 'w-4 h-4') }} Laporan (Word)
-      </a>
-      <a
-        href="{{ url_for('admin.export_xlsx') }}"
-        class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg"
-      >
-        {{ icon('download', 'w-4 h-4') }} Export XLSX
-      </a>
+        <div
+          x-show="open"
+          x-cloak
+          role="menu"
+          class="absolute z-30 right-0 mt-2 w-64 bg-white rounded-lg border border-slate-200 p-1 text-sm shadow-md"
+        >
+          <a
+            role="menuitem"
+            href="{{ url_for('admin.export_list_xlsx', **(query_args|default({}))) }}"
+            class="block px-3 py-2 rounded hover:bg-slate-50"
+            >Ekspor Daftar Inventaris (.xlsx)</a
+          >
+          <a
+            role="menuitem"
+            href="{{ url_for('admin.export_xlsx') }}"
+            class="block px-3 py-2 rounded hover:bg-slate-50"
+            >Ekspor Lengkap (.xlsx)</a
+          >
+        </div>
+      </div>
       <a
         href="{{ url_for('admin.logout') }}"
-        class="border border-slate-200 text-slate-600 text-sm font-medium px-4 py-2 rounded-lg hover:bg-slate-100"
+        class="inline-flex items-center bg-white border border-slate-200 text-slate-600 text-sm font-medium px-4 py-2 rounded-lg hover:bg-slate-50"
         >Keluar</a
       >
     </div>
-  </div>
+  </header>
+
+  <nav
+    aria-label="Navigasi dashboard"
+    class="flex gap-6 border-b border-slate-200 mb-5 overflow-x-auto"
+  >
+    {% for key, lbl in [('laptop','Inventaris'),('karyawan','Karyawan'),('analysis','Analisis IT')] %}
+    <a
+      href="{{ url_for('admin.dashboard', view=key) }}"
+      {% if view == key %}aria-current="page"{% endif %}
+      class="whitespace-nowrap py-3 text-sm font-semibold border-b-2 {{ 'border-indigo-600 text-indigo-600' if view == key else 'border-transparent text-slate-500 hover:text-slate-900' }}"
+      >{{ lbl }}</a
+    >
+    {% endfor %}
+  </nav>
 
   {% with messages = get_flashed_messages(with_categories=true) %} {% for cat,
   msg in messages %}
@@ -70,389 +87,298 @@ Group{% endblock %} {% block head %}<style>
   >
     {{ msg }}
   </div>
-  {% endfor %} {% endwith %}
-
-  <!-- Ringkasan -->
-  <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+  {% endfor %} {% endwith %} {% if view == 'laptop' %}
+  {# ======================= TAB INVENTARIS ======================= #}
+  <!-- Ringkasan: dari SELURUH aset (asset_status), bukan hasil filter. -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+    {% for title, value in [('Total Aset', asset_summary.total), ('Digunakan', asset_summary.in_use), ('Tersedia', asset_summary.available), ('Dalam Perbaikan', asset_summary.repair)] %}
     <div class="bg-white rounded-xl border border-slate-200 p-4">
-      <div class="text-xs text-slate-400">Total Laptop</div>
-      <div class="text-2xl font-bold text-slate-900">{{ summary.total }}</div>
+      <p class="text-sm text-slate-500">{{ title }}</p>
+      <p class="mt-1 text-2xl font-bold tabular-nums text-slate-900">{{ value }}</p>
     </div>
-    <div class="bg-white rounded-xl border border-slate-200 p-4">
-      <div class="text-xs text-slate-400">Layak</div>
-      <div class="text-2xl font-bold text-emerald-600">
-        {{ summary.per_status.eligible }}
-      </div>
-    </div>
-    <div class="bg-white rounded-xl border border-slate-200 p-4">
-      <div class="text-xs text-slate-400">Upgrade</div>
-      <div class="text-2xl font-bold text-amber-600">
-        {{ summary.per_status.upgrade }}
-      </div>
-    </div>
-    <div class="bg-white rounded-xl border border-slate-200 p-4">
-      <div class="text-xs text-slate-400">Ganti</div>
-      <div class="text-2xl font-bold text-rose-600">
-        {{ summary.per_status.replace }}
-      </div>
-    </div>
-    <div class="bg-white rounded-xl border border-slate-200 p-4">
-      <div class="text-xs text-slate-400 mb-1">Per Kelompok</div>
-      <div class="text-[11px] text-slate-600 leading-tight">
-        {% for g, n in summary.per_group.items() %}{{ wg_label.get(g, g) }}:
-        <b>{{ n }}</b>{% if not loop.last %} · {% endif %}{% endfor %}
-      </div>
-    </div>
-  </div>
-
-  <!-- TAB NAVIGASI -->
-  {% set base_args = {'q': q, 'sort': sort, 'dir': dir} %}
-  <div class="flex gap-1 border-b border-slate-200 mb-5">
-    {% set tabs =
-    [('laptop','Laptop'),('karyawan','Karyawan'),('pengadaan','Pengadaan')] %}
-    {% for key, lbl in tabs %}
-    <a
-      href="{{ url_for('admin.dashboard', view=key, q=q, sort=sort, dir=dir) }}"
-      class="px-4 py-2 text-sm font-medium -mb-px border-b-2 {% if view==key %}border-indigo-600 text-indigo-600{% else %}border-transparent text-slate-500 hover:text-slate-700{% endif %}"
-    >
-      {{ lbl }}
-    </a>
     {% endfor %}
   </div>
 
-  {# ======================= TAB LAPTOP ======================= #} {% if view ==
-  'laptop' %}
-
-  <!-- Insight agregat -->
-  {% if summary.total %}
-  <div
-    class="bg-white rounded-xl border border-slate-200 p-4 mb-4 flex flex-wrap items-center gap-x-6 gap-y-2"
+  <!-- Cari & filter (server-side) -->
+  <form
+    method="GET"
+    action="{{ url_for('admin.dashboard') }}"
+    class="bg-white rounded-xl border border-slate-200 p-3 mb-3 grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2 items-end"
   >
-    <div class="flex items-center gap-2">
-      <span
-        class="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600"
-      >
-        {{ icon('light-bulb', 'w-5 h-5') }}
-      </span>
-      <div>
-        <div class="text-xs text-slate-400">Perlu tindakan</div>
-        <div class="font-bold text-slate-800">
-          {{ attention.need_action }} dari {{ summary.total }} laptop
-        </div>
-      </div>
-    </div>
-    <div class="text-sm text-slate-600 flex flex-wrap gap-x-5 gap-y-1">
-      {% if attention.ram_kurang %}<span
-        ><b class="text-rose-600">{{ attention.ram_kurang }}</b> RAM di bawah
-        minimum</span
-      >{% endif %} {% if attention.belum_ssd %}<span
-        ><b class="text-rose-600">{{ attention.belum_ssd }}</b> belum pakai
-        SSD</span
-      >{% endif %} {% if attention.baterai_lemah %}<span
-        ><b class="text-rose-600">{{ attention.baterai_lemah }}</b> baterai
-        lemah (&lt;60%)</span
-      >{% endif %} {% if not attention.ram_kurang and not attention.belum_ssd
-      and not attention.baterai_lemah %}<span
-        class="text-emerald-600 font-medium"
-        >Tidak ada masalah hardware kritis terdeteksi.</span
-      >{% endif %}
-    </div>
-  </div>
-  {% endif %}
-
-  <!-- Cari & sortir -->
-  <form method="GET" class="flex flex-wrap gap-2 mb-4">
     <input type="hidden" name="view" value="laptop" />
-    <input
-      type="text"
-      name="q"
-      value="{{ q }}"
-      placeholder="Cari nama / serial / merek / kelompok..."
-      class="flex-1 min-w-[220px] px-4 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-    />
-    <select
-      name="sort"
-      class="px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"
-    >
-      {% for val, lbl in
-      [('last_seen','Terbaru'),('name','Nama'),('serial','Serial'),('brand','Merek'),('status','Status'),('score','Skor'),('group','Kelompok')]
-      %}
-      <option value="{{ val }}" {% if sort == val %}selected{% endif %}>
-        {{ lbl }}
-      </option>
-      {% endfor %}
-    </select>
-    <select
-      name="dir"
-      class="px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"
-    >
-      <option value="desc" {% if dir == 'desc' %}selected{% endif %}>
-        ↓ Turun
-      </option>
-      <option value="asc" {% if dir == 'asc' %}selected{% endif %}>
-        ↑ Naik
-      </option>
-    </select>
-    <button
-      type="submit"
-      class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg"
-    >
-      Terapkan
-    </button>
+    <div class="col-span-2 md:col-span-4 xl:col-span-2">
+      <label for="f-q" class="block text-xs font-medium text-slate-600 mb-1">Cari</label>
+      <input
+        id="f-q"
+        type="text"
+        name="q"
+        value="{{ filters.q }}"
+        placeholder="Nomor aset, serial, merek, pengguna…"
+        class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+      />
+    </div>
+    <div>
+      <label for="f-company" class="block text-xs font-medium text-slate-600 mb-1">Perusahaan pemilik</label>
+      <select id="f-company" name="company" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+        <option value="">Semua</option>
+        {% for c in options.companies %}
+        <option value="{{ c }}" {% if filters.company|lower == c|lower %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="f-type" class="block text-xs font-medium text-slate-600 mb-1">Jenis perangkat</label>
+      <select id="f-type" name="device_type" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+        <option value="">Semua</option>
+        {% for val, lbl in options.device_types %}
+        <option value="{{ val }}" {% if filters.device_type == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="f-location" class="block text-xs font-medium text-slate-600 mb-1">Lokasi aset</label>
+      <select id="f-location" name="location" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+        <option value="">Semua</option>
+        {% for c in options.locations %}
+        <option value="{{ c }}" {% if filters.location|lower == c|lower %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="f-astatus" class="block text-xs font-medium text-slate-600 mb-1">Status aset</label>
+      <select id="f-astatus" name="asset_status" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+        <option value="">Semua</option>
+        {% for val, lbl in labels.options(labels.ASSET_STATUS) %}
+        <option value="{{ val }}" {% if filters.asset_status == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="f-own" class="block text-xs font-medium text-slate-600 mb-1">Kepemilikan</label>
+      <select id="f-own" name="ownership" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+        <option value="">Semua</option>
+        {% for val, lbl in labels.options(labels.OWNERSHIP) %}
+        <option value="{{ val }}" {% if filters.ownership == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="flex gap-2">
+      <select name="sort" aria-label="Urutkan berdasarkan" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+        {% for val, lbl in [('last_seen','Terbaru'),('asset_no','Nomor aset'),('device','Perangkat'),('company','Perusahaan'),('location','Lokasi'),('asset_status','Status aset'),('holder','Pengguna')] %}
+        <option value="{{ val }}" {% if sort == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+      <select name="dir" aria-label="Arah pengurutan" class="px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+        <option value="desc" {% if dir == 'desc' %}selected{% endif %}>↓</option>
+        <option value="asc" {% if dir == 'asc' %}selected{% endif %}>↑</option>
+      </select>
+    </div>
+    <div class="flex gap-2 col-span-2 md:col-span-1">
+      <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Terapkan</button>
+      {% if filtered %}<a href="{{ url_for('admin.dashboard', view='laptop') }}" class="px-3 py-2 text-sm text-slate-600 hover:text-slate-900">Reset</a>{% endif %}
+    </div>
   </form>
 
-  <!-- List Laptop + ubah massal penempatan -->
+  <!-- Daftar aset dan perubahan massal -->
   <form
     method="POST"
     action="{{ url_for('admin.bulk_placement') }}"
     x-data="{ count: 0, wg: '',
                     recount() { this.count = this.$root.querySelectorAll('input.row-check:checked').length },
                     toggleAll(e) { this.$root.querySelectorAll('input.row-check').forEach(c => c.checked = e.target.checked); this.recount(); } }"
-    @submit="if (count === 0) { $event.preventDefault(); return; } if (!confirm('Terapkan perubahan penempatan ke ' + count + ' laptop terpilih?')) { $event.preventDefault(); }"
+    @submit="if (count === 0) { $event.preventDefault(); return; } if (!confirm('Terapkan perubahan penempatan ke ' + count + ' aset terpilih?')) { $event.preventDefault(); }"
   >
     <!-- Bar aksi massal: hanya field yang diisi yang diubah -->
-    <div
-      class="bg-indigo-50 border border-indigo-100 rounded-xl p-3 mb-3 flex flex-wrap items-end gap-2"
-    >
-      <div class="text-xs font-semibold text-indigo-700 mr-1 mb-1.5">
-        Ubah massal<br />penempatan:
-      </div>
-      <div>
-        <label class="block text-[10px] text-slate-500 mb-0.5"
-          >Kelompok kerja</label
-        >
-        <select
-          name="set_work_group"
-          x-model="wg"
-          class="px-2 py-1.5 rounded-lg border border-slate-200 text-sm bg-white"
-        >
-          <option value="">— jangan ubah —</option>
-          {% for g in groups %}
-          <option value="{{ g.key }}">{{ g.label }}</option>
-          {% endfor %}
-          <option value="other">Lainnya…</option>
-        </select>
-      </div>
-      <div x-show="wg === 'other'" x-cloak>
-        <label class="block text-[10px] text-slate-500 mb-0.5"
-          >Kelompok (Lainnya)</label
-        >
-        <input
-          type="text"
-          name="set_work_group_other"
-          class="px-2 py-1.5 rounded-lg border border-slate-200 text-sm"
-          placeholder="teks bebas"
-        />
-      </div>
-      <div>
-        <label class="block text-[10px] text-slate-500 mb-0.5"
-          >Perusahaan</label
-        >
-        <input
-          type="text"
-          name="set_holder_company"
-          class="px-2 py-1.5 rounded-lg border border-slate-200 text-sm"
-          placeholder="kosong = jangan ubah"
-        />
-      </div>
-      <div>
-        <label class="block text-[10px] text-slate-500 mb-0.5"
-          >Lokasi / Cabang</label
-        >
-        <input
-          type="text"
-          name="set_holder_location"
-          class="px-2 py-1.5 rounded-lg border border-slate-200 text-sm"
-          placeholder="kosong = jangan ubah"
-        />
-      </div>
-      <div>
-        <label class="block text-[10px] text-slate-500 mb-0.5"
-          >Perusahaan aset</label
-        >
-        <input
-          type="text"
-          name="set_asset_company"
-          class="px-2 py-1.5 rounded-lg border border-slate-200 text-sm"
-          placeholder="kosong = jangan ubah"
-        />
-      </div>
-      <div>
-        <label class="block text-[10px] text-slate-500 mb-0.5"
-          >Lokasi aset</label
-        >
-        <input
-          type="text"
-          name="set_asset_location"
-          class="px-2 py-1.5 rounded-lg border border-slate-200 text-sm"
-          placeholder="kosong = jangan ubah"
-        />
-      </div>
-      <div>
-        <label class="block text-[10px] text-slate-500 mb-0.5"
-          >Status aset</label
-        >
-        <select
-          name="set_asset_status"
-          class="px-2 py-1.5 rounded-lg border border-slate-200 text-sm bg-white"
-        >
-          <option value="">— jangan ubah —</option>
-          {% for val, lbl in labels.options(labels.ASSET_STATUS) %}
-          <option value="{{ val }}">{{ lbl }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <button
-        type="submit"
-        :disabled="count === 0"
-        class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium px-4 py-2 rounded-lg"
+    <details class="bg-white border border-slate-200 rounded-xl mb-3">
+      <summary
+        class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700"
       >
-        Terapkan ke <span x-text="count">0</span> terpilih
-      </button>
-    </div>
+        Ubah data massal
+        <span
+          class="font-normal text-slate-500 ml-2"
+          x-text="count + ' aset dipilih'"
+          >0 aset dipilih</span
+        >
+      </summary>
+      <div class="border-t border-slate-100 p-4">
+        <p class="text-xs text-slate-500 mb-3">
+          Pilih aset pada tabel. Hanya kolom yang diisi akan diubah.
+        </p>
+        <div
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
+        >
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1"
+              >Kategori kebutuhan kerja</label
+            >
+            <select
+              name="set_work_group"
+              x-model="wg"
+              class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"
+            >
+              <option value="">— jangan ubah —</option>
+              {% for g in groups %}
+              <option value="{{ g.key }}">{{ g.label }}</option>
+              {% endfor %}
+              <option value="other">Lainnya…</option>
+            </select>
+          </div>
+          <div x-show="wg === 'other'" x-cloak>
+            <label class="block text-xs font-medium text-slate-600 mb-1"
+              >Kategori lainnya</label
+            >
+            <input
+              type="text"
+              name="set_work_group_other"
+              :disabled="wg !== 'other'"
+              class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              placeholder="Nama kategori"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1"
+              >Perusahaan pengguna</label
+            >
+            <input
+              type="text"
+              name="set_holder_company"
+              class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              placeholder="Tidak diubah jika kosong"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1"
+              >Lokasi pengguna</label
+            >
+            <input
+              type="text"
+              name="set_holder_location"
+              class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              placeholder="Tidak diubah jika kosong"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1"
+              >Perusahaan pemilik / terkait</label
+            >
+            <input
+              type="text"
+              name="set_asset_company"
+              class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              placeholder="Tidak diubah jika kosong"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1"
+              >Lokasi aset</label
+            >
+            <input
+              type="text"
+              name="set_asset_location"
+              class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+              placeholder="Tidak diubah jika kosong"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1"
+              >Status aset</label
+            >
+            <select
+              name="set_asset_status"
+              class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"
+            >
+              <option value="">— jangan ubah —</option>
+              {% for val, lbl in labels.options(labels.ASSET_STATUS) %}
+              <option value="{{ val }}">{{ lbl }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button
+            type="submit"
+            :disabled="count === 0"
+            class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium px-4 py-2 rounded-lg"
+          >
+            Terapkan ke <span x-text="count">0</span> terpilih
+          </button>
+        </div>
+      </div>
+    </details>
 
     <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
       <div class="overflow-x-auto">
-        <table class="w-full text-sm text-left">
-          <thead
-            class="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs uppercase"
-          >
+        <table class="w-full min-w-[1180px] text-sm text-left">
+          <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs font-medium">
             <tr>
-              <th class="px-3 py-3 w-8">
+              <th scope="col" class="px-3 py-3 w-8">
                 <input
                   type="checkbox"
                   @change="toggleAll($event)"
-                  title="Pilih semua"
-                  class="rounded border-slate-300 align-middle"
+                  :checked="count > 0 && count === $root.querySelectorAll('input.row-check').length"
+                  :indeterminate.prop="count > 0 && count < $root.querySelectorAll('input.row-check').length"
+                  aria-label="Pilih semua aset"
+                  class="rounded border-slate-300"
                 />
               </th>
-              <th class="px-4 py-3">Pemegang</th>
-              <th class="px-4 py-3">Kelompok</th>
-              <th class="px-4 py-3">Laptop</th>
-              <th class="px-4 py-3">Serial / Aset</th>
-              <th class="px-4 py-3 text-center">Win11</th>
-              <th class="px-4 py-3 text-center">Disk</th>
-              <th class="px-4 py-3 text-center">Skor</th>
-              <th class="px-4 py-3 text-center">Status</th>
-              <th class="px-4 py-3"></th>
+              <th scope="col" class="px-4 py-3">Nomor aset / Serial</th>
+              <th scope="col" class="px-4 py-3">Perangkat</th>
+              <th scope="col" class="px-4 py-3">Perusahaan pemilik</th>
+              <th scope="col" class="px-4 py-3">Lokasi aset</th>
+              <th scope="col" class="px-4 py-3">Status aset</th>
+              <th scope="col" class="px-4 py-3">Spesifikasi</th>
+              <th scope="col" class="px-4 py-3">Pengguna</th>
+              <th scope="col" class="px-4 py-3 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             {% for r in rows %}
-            <tr class="hover:bg-slate-50/60">
+            <tr class="align-top hover:bg-slate-50">
               <td class="px-3 py-3">
                 <input
                   type="checkbox"
-                  class="row-check rounded border-slate-300 align-middle"
+                  class="row-check rounded border-slate-300"
                   name="ids"
                   value="{{ r.id }}"
                   @change="recount()"
+                  aria-label="Pilih aset {{ r.asset_no or r.device_id }}"
                 />
               </td>
-              <td class="px-4 py-3 font-semibold text-slate-800">
-                {% if r.holder_name %}{{ r.holder_name }}{% else %}<span class="font-normal italic text-slate-400">Belum ada pengguna</span>{% endif %}
-                <div class="text-xs font-normal text-slate-400">
-                  {{ r.holder_company or r.asset_company or '' }}
-                </div>
+              <td class="px-4 py-3 min-w-[150px]">
+                <p class="font-mono font-medium text-slate-900">{{ r.asset_no or r.device_asset_no or '—' }}</p>
+                <p class="text-xs text-slate-500 break-all mt-0.5">SN: {{ r.serial_number or r.device_serial or '—' }}</p>
               </td>
-              <td class="px-4 py-3">
-                <span
-                  class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs"
-                  >{{ group_label(r) }}</span
-                >
+              <td class="px-4 py-3 min-w-[170px]">
+                <a href="{{ url_for('admin.laptop_detail', device_id=r.device_id) }}" class="font-medium text-slate-900 hover:text-indigo-600">
+                  {{ ((r.device_brand or '') ~ ' ' ~ (r.device_model or ''))|trim or 'Perangkat' }}</a>
+                <p class="text-xs text-slate-500 mt-0.5">{{ labels.label(labels.DEVICE_TYPE, r.device_type, 'Jenis belum tercatat') }}</p>
               </td>
-              <td class="px-4 py-3">
-                {{ r.device_brand or '-' }}
-                <span class="text-slate-400">{{ r.device_model or '' }}</span>
-                <div class="text-xs text-slate-400">
-                  {{ r.cpu_model or '' }}
-                </div>
-                {% if r.device_type or r.asset_status %}
-                <div class="text-[11px] text-slate-500">
-                  {{ labels.label(labels.DEVICE_TYPE, r.device_type, '') }}{% if r.device_type and r.asset_status %} · {% endif %}{{ labels.label(labels.ASSET_STATUS, r.asset_status, '') }}
-                </div>
-                {% endif %}
+              <td class="px-4 py-3 min-w-[160px]">
+                <p class="text-slate-800">{{ r.asset_company or '—' }}</p>
+                <div class="mt-1">{% if r.laptop_status %}{{ ownership_badge(r.laptop_status) }}{% endif %}</div>
               </td>
-              <td class="px-4 py-3 font-mono text-xs">
-                {{ r.serial_number or r.device_serial or '-' }}
-                <div class="text-slate-400">{{ r.asset_no or '' }}</div>
+              <td class="px-4 py-3 min-w-[130px] text-slate-700">{{ r.asset_location or '—' }}</td>
+              <td class="px-4 py-3 whitespace-nowrap">{{ asset_status_badge(r.asset_status) }}</td>
+              <td class="px-4 py-3 min-w-[200px]">
+                <p class="text-slate-800">{{ r.cpu_model or '—' }}</p>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  {% if r.ram_gb is not none %}RAM {{ r.ram_gb|round(1)|string|replace('.0','') }} GB{% else %}RAM —{% endif %}
+                  {% if r.ssd_gb %} · SSD {{ r.ssd_gb|round(0)|int }} GB{% endif %}
+                  {% if r.hdd_gb %} · HDD {{ r.hdd_gb|round(0)|int }} GB{% endif %}
+                </p>
               </td>
-              <td class="px-4 py-3 text-center">
-                {% set os_l = (r.os_name or '')|lower %} {% if 'windows' in os_l
-                and '11' in os_l %}<span
-                  class="text-emerald-600 font-bold"
-                  title="Sudah menjalankan Windows 11"
-                  >✓</span
-                >
-                {% elif r.win11_ready in (1, '1') %}<span
-                  class="text-emerald-600 font-bold"
-                  title="Siap Windows 11"
-                  >✓</span
-                >
-                {% elif r.win11_ready in (0, '0') %}<span
-                  class="text-rose-600 font-bold"
-                  title="{{ r.win11_blockers or 'Belum memenuhi syarat' }}"
-                  >✗</span
-                >
-                {% else %}<span class="text-slate-300">–</span>{% endif %}
+              <td class="px-4 py-3 min-w-[130px] text-slate-700">
+                {% if r.holder_name %}{{ r.holder_name }}{% else %}<span class="text-slate-400">Belum ada pengguna</span>{% endif %}
               </td>
-              <td class="px-4 py-3 text-center text-xs">
-                {% if r.disk_health_pct is not none %}
-                <span
-                  class="font-semibold {{ 'text-rose-600' if r.disk_health_pct < 50 else 'text-amber-600' if r.disk_health_pct < 70 else 'text-emerald-600' }}"
-                  >{{ r.disk_health_pct|round(0)|int }}%</span
-                >
-                {% else %}<span class="text-slate-300">–</span>{% endif %}
-              </td>
-              <td class="px-4 py-3 text-center">
-                <span class="font-bold text-indigo-600"
-                  >{{ r.score_total if r.score_total is not none else '—'
-                  }}</span
-                >
-              </td>
-              <td class="px-4 py-3 text-center">
-                {% set st = r.status %}
-                <span
-                  class="px-2 py-0.5 rounded-full text-xs font-semibold {% if st=='eligible' %}bg-emerald-50 text-emerald-700{% elif st=='upgrade' %}bg-amber-50 text-amber-700{% elif st=='replace' %}bg-rose-50 text-rose-700{% else %}bg-slate-100 text-slate-500{% endif %}"
-                >
-                  {{ status_label.get(st, st or 'Belum dinilai') }}
-                </span>
-                {% if st and r._suggest and r._suggest.suggestion %}
-                <div
-                  class="text-[11px] text-sky-600 mt-1"
-                  title="{{ r._suggest.text }}"
-                >
-                  → cocok: {{ r._suggest.suggestion.label }}
-                </div>
-                {% endif %} {% if r._insight and r._insight.two_axis %}{% set ta
-                = r._insight.two_axis %} {% if ta.quadrant == 'overloaded' %}
-                <div
-                  class="text-[11px] text-amber-600 mt-1"
-                  title="{{ ta.headline }}"
-                >
-                  ⚠ beban nyata berat
-                </div>
-                {% elif ta.quadrant == 'oversized' %}
-                <div
-                  class="text-[11px] text-slate-500 mt-1"
-                  title="{{ ta.headline }}"
-                >
-                  beban ringan — tak mendesak
-                </div>
-                {% endif %} {% endif %}
-              </td>
-              <td class="px-4 py-3 text-right">
-                <a
-                  href="{{ url_for('admin.laptop_detail', device_id=r.device_id) }}"
-                  class="text-indigo-600 hover:underline text-xs font-medium whitespace-nowrap"
-                  >Detail →</a
-                >
+              <td class="px-4 py-3 text-right whitespace-nowrap">
+                <a href="{{ url_for('admin.laptop_detail', device_id=r.device_id) }}" class="text-indigo-600 hover:underline font-medium">Detail</a>
+                <span class="text-slate-300 mx-1">·</span>
+                <a href="{{ url_for('admin.edit_submission', submission_id=r.id) }}" class="text-indigo-600 hover:underline font-medium">Edit</a>
               </td>
             </tr>
             {% else %}
             <tr>
-              <td colspan="10" class="px-4 py-10 text-center text-slate-400">
-                Belum ada data.
+              <td colspan="9" class="px-4 py-12 text-center">
+                <p class="font-medium text-slate-700">{% if filtered %}Tidak ada aset yang cocok{% else %}Belum ada aset{% endif %}</p>
+                <p class="text-xs text-slate-500 mt-1">{% if filtered %}Ubah atau reset filter.{% else %}Tambahkan aset untuk mulai mencatat inventaris.{% endif %}</p>
               </td>
             </tr>
             {% endfor %}
@@ -461,13 +387,50 @@ Group{% endblock %} {% block head %}<style>
       </div>
     </div>
   </form>
-  <p class="text-xs text-slate-400 mt-3">
-    {{ rows|length }} laptop ditampilkan. Centang baris lalu pakai bar di atas
-    untuk ubah penempatan massal.
-  </p>
+  <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+    <p>
+      {{ total_filtered }} aset{% if filtered %} sesuai filter{% endif %}.
+      Pilih baris untuk mengubah data secara massal.
+    </p>
+    {% if pages > 1 %}
+    <nav aria-label="Halaman" class="flex items-center gap-2">
+      {% if page > 1 %}<a class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50" href="{{ url_for('admin.dashboard', view='laptop', page=page-1, **query_args) }}">Sebelumnya</a>{% endif %}
+      <span>Halaman {{ page }} / {{ pages }}</span>
+      {% if page < pages %}<a class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50" href="{{ url_for('admin.dashboard', view='laptop', page=page+1, **query_args) }}">Berikutnya</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
 
   {# ======================= TAB KARYAWAN ======================= #} {% elif
   view == 'karyawan' %}
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-lg font-semibold text-slate-900">Data karyawan</h2>
+      <p class="text-sm text-slate-500">
+        Informasi pengguna dan penempatan perangkat yang tercatat.
+      </p>
+    </div>
+    <span class="text-sm text-slate-500"
+      >{{ employees|length }} karyawan ditampilkan</span
+    >
+  </div>
+  <form method="GET" class="flex flex-wrap gap-2 mb-4">
+    <input type="hidden" name="view" value="karyawan" />
+    <input type="hidden" name="sort" value="{{ sort }}" />
+    <input type="hidden" name="dir" value="{{ dir }}" />
+    <input
+      name="q"
+      value="{{ q }}"
+      aria-label="Cari karyawan"
+      placeholder="Cari karyawan…"
+      class="flex-1 min-w-0 px-4 py-2 rounded-lg border border-slate-200 text-sm"
+    />
+    <button
+      class="rounded-lg bg-indigo-600 text-white px-4 py-2 text-sm font-medium hover:bg-indigo-700"
+    >
+      Cari
+    </button>
+  </form>
   <form
     method="POST"
     action="{{ url_for('admin.bulk_placement_employee') }}"
@@ -478,14 +441,14 @@ Group{% endblock %} {% block head %}<style>
   >
     <!-- Bar aksi massal karyawan: hanya field yang diisi yang diubah -->
     <div
-      class="bg-indigo-50 border border-indigo-100 rounded-xl p-3 mb-3 flex flex-wrap items-end gap-2"
+      class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3 flex flex-wrap items-end gap-3"
     >
       <div class="text-xs font-semibold text-indigo-700 mr-1 mb-1.5">
-        Ubah massal<br />penempatan:
+        Ubah data massal
       </div>
       <div>
-        <label class="block text-[10px] text-slate-500 mb-0.5"
-          >Kelompok kerja</label
+        <label class="block text-xs font-medium text-slate-600 mb-1"
+          >Kategori kebutuhan kerja</label
         >
         <select
           name="set_work_group"
@@ -500,45 +463,50 @@ Group{% endblock %} {% block head %}<style>
         </select>
       </div>
       <div x-show="wg === 'other'" x-cloak>
-        <label class="block text-[10px] text-slate-500 mb-0.5"
-          >Kelompok (Lainnya)</label
+        <label class="block text-xs font-medium text-slate-600 mb-1"
+          >Kategori lainnya</label
         >
         <input
           type="text"
           name="set_work_group_other"
+          :disabled="wg !== 'other'"
           class="px-2 py-1.5 rounded-lg border border-slate-200 text-sm"
-          placeholder="teks bebas"
+          placeholder="Nama kategori"
         />
       </div>
       <div>
-        <label class="block text-[10px] text-slate-500 mb-0.5"
+        <label class="block text-xs font-medium text-slate-600 mb-1"
           >Perusahaan</label
         >
         <input
           type="text"
           name="set_holder_company"
           class="px-2 py-1.5 rounded-lg border border-slate-200 text-sm"
-          placeholder="kosong = jangan ubah"
+          placeholder="Tidak diubah jika kosong"
         />
       </div>
       <div>
-        <label class="block text-[10px] text-slate-500 mb-0.5">Jabatan</label>
+        <label class="block text-xs font-medium text-slate-600 mb-1"
+          >Jabatan</label
+        >
         <input
           type="text"
           name="set_holder_position"
           class="px-2 py-1.5 rounded-lg border border-slate-200 text-sm"
-          placeholder="kosong = jangan ubah"
+          placeholder="Tidak diubah jika kosong"
         />
       </div>
       <div>
-        <label class="block text-[10px] text-slate-500 mb-0.5">Status</label>
+        <label class="block text-xs font-medium text-slate-600 mb-1"
+          >Status</label
+        >
         <select
           name="set_status"
           class="px-2 py-1.5 rounded-lg border border-slate-200 text-sm bg-white"
         >
           <option value="">— jangan ubah —</option>
           <option value="active">Aktif</option>
-          <option value="resigned">Resign</option>
+          <option value="resigned">Nonaktif (resign)</option>
         </select>
       </div>
       <button
@@ -569,7 +537,7 @@ Group{% endblock %} {% block head %}<style>
               <th class="px-4 py-3">Perusahaan</th>
               <th class="px-4 py-3">Jabatan</th>
               <th class="px-4 py-3">Kelompok</th>
-              <th class="px-4 py-3">Laptop terbaru</th>
+              <th class="px-4 py-3">Perangkat terakhir tercatat</th>
               <th class="px-4 py-3">Serial</th>
               <th class="px-4 py-3">Terakhir diperbarui</th>
               <th class="px-4 py-3 text-center">Status</th>
@@ -621,7 +589,7 @@ Group{% endblock %} {% block head %}<style>
                 >
                 {% else %}<span
                   class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500"
-                  >Resign</span
+                  >Nonaktif (resign)</span
                 >{% endif %}
               </td>
               <td class="px-4 py-3 text-right">
@@ -649,8 +617,160 @@ Group{% endblock %} {% block head %}<style>
     atas untuk ubah penempatan massal.
   </p>
 
-  {# ======================= TAB PENGADAAN ======================= #} {% elif
-  view == 'pengadaan' %} {% macro kategori(judul, items, warna, desc) %}
+  {# ======================= TAB ANALISIS IT ======================= #}
+  {% elif view == 'analysis' %}
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-lg font-semibold text-slate-900">Analisis IT</h2>
+      <p class="text-sm text-slate-500">
+        Kelayakan perangkat, kesiapan Windows 11, kesehatan disk, dan prioritas pengadaan.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{{ url_for('admin.scoring_page') }}" class="inline-flex items-center bg-white border border-slate-200 text-slate-700 text-sm font-medium px-4 py-2 rounded-lg hover:bg-slate-50">Parameter penilaian</a>
+      <a href="{{ url_for('admin.report') }}" class="inline-flex items-center bg-white border border-slate-200 text-slate-700 text-sm font-medium px-4 py-2 rounded-lg hover:bg-slate-50">Laporan lengkap</a>
+      <form method="POST" action="{{ url_for('admin.recalc_all') }}" onsubmit="return confirm('Hitung ulang seluruh skor berdasarkan parameter terbaru?');">
+        <button type="submit" class="inline-flex items-center bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg">Hitung ulang skor</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+    {% for key, title, value, color in [('eligible','Layak', summary.eligible,'text-emerald-700'), ('upgrade','Perlu upgrade', summary.upgrade,'text-amber-700'), ('replace','Perlu penggantian', summary.replace,'text-rose-700'), ('unscored','Belum dinilai', summary.unscored,'text-slate-700')] %}
+    <a href="{{ url_for('admin.dashboard', view='analysis', eligibility=key) }}#scores" class="bg-white rounded-xl border p-4 hover:bg-slate-50 {{ 'border-indigo-400' if eligibility == key else 'border-slate-200' }}">
+      <p class="text-sm text-slate-500">{{ title }}</p>
+      <p class="mt-1 text-2xl font-bold tabular-nums {{ color }}">{{ value }}</p>
+    </a>
+    {% endfor %}
+  </div>
+
+  <!-- Tabel skor kelayakan -->
+  <section id="scores" class="mb-6">
+    <form method="GET" action="{{ url_for('admin.dashboard') }}#scores" class="flex flex-wrap gap-2 mb-3">
+      <input type="hidden" name="view" value="analysis" />
+      <input type="text" name="q" value="{{ q }}" aria-label="Cari aset" placeholder="Cari pengguna, serial, merek, kategori…" class="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+      <select name="eligibility" aria-label="Filter kelayakan" class="px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+        <option value="">Semua kelayakan</option>
+        {% for val, lbl in [('eligible','Layak'),('upgrade','Perlu upgrade'),('replace','Perlu penggantian'),('unscored','Belum dinilai')] %}
+        <option value="{{ val }}" {% if eligibility == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+      <select name="sort" aria-label="Urutkan berdasarkan" class="px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+        {% for val, lbl in [('score','Skor'),('status','Kelayakan'),('holder','Pengguna'),('group','Kategori kerja'),('last_seen','Terbaru')] %}
+        <option value="{{ val }}" {% if sort == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+      <select name="dir" aria-label="Arah pengurutan" class="px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+        <option value="desc" {% if dir == 'desc' %}selected{% endif %}>Menurun</option>
+        <option value="asc" {% if dir == 'asc' %}selected{% endif %}>Menaik</option>
+      </select>
+      <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg">Terapkan</button>
+    </form>
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[1000px] text-sm text-left">
+          <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs font-medium">
+            <tr>
+              <th scope="col" class="px-4 py-3">Perangkat</th>
+              <th scope="col" class="px-4 py-3">Pengguna / kategori kerja</th>
+              <th scope="col" class="px-4 py-3">Skor (spek · beban · total)</th>
+              <th scope="col" class="px-4 py-3">Kelayakan</th>
+              <th scope="col" class="px-4 py-3">Win11</th>
+              <th scope="col" class="px-4 py-3">Disk</th>
+              <th scope="col" class="px-4 py-3">Rekomendasi</th>
+              <th scope="col" class="px-4 py-3 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for r in rows %}
+            <tr class="align-top hover:bg-slate-50">
+              <td class="px-4 py-3 min-w-[170px]">
+                <p class="font-medium text-slate-900">{{ ((r.device_brand or '') ~ ' ' ~ (r.device_model or ''))|trim or 'Perangkat' }}</p>
+                <p class="text-xs font-mono text-slate-500 mt-0.5">{{ r.asset_no or r.serial_number or r.device_serial or '—' }}</p>
+              </td>
+              <td class="px-4 py-3 min-w-[150px]">
+                <p class="text-slate-800">{{ r.holder_name or '—' }}</p>
+                {% if r.work_group %}<p class="text-xs text-slate-500 mt-0.5">{{ group_label(r) }}</p>{% endif %}
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap tabular-nums">
+                {% if r.score_total is not none %}{{ r.score_spec if r.score_spec is not none else '—' }} · {{ r.score_load if r.score_load is not none else '—' }} · <b class="text-slate-900">{{ r.score_total }}</b>{% else %}<span class="text-slate-400">—</span>{% endif %}
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap">{{ status_badge(r.status) }}</td>
+              <td class="px-4 py-3 whitespace-nowrap">
+                {% if r._win11 == 'ready' %}<span class="text-emerald-700">Siap</span>
+                {% elif r._win11 == 'not_ready' %}<span class="text-rose-700" title="{{ r.win11_blockers or 'Belum memenuhi syarat' }}">Belum siap</span>
+                {% else %}<span class="text-slate-400">—</span>{% endif %}
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap tabular-nums">
+                {% if r.disk_health_pct is not none %}<span class="{{ 'text-rose-700' if r.disk_health_pct < 50 else 'text-amber-700' if r.disk_health_pct < 70 else 'text-emerald-700' }}">{{ r.disk_health_pct|round(0)|int }}%</span>{% else %}<span class="text-slate-400">—</span>{% endif %}
+              </td>
+              <td class="px-4 py-3 min-w-[220px] text-xs text-slate-600">
+                {% set recs = (r._insight.recommendations if r._insight else []) %}
+                {% for t in recs[:2] %}<p>{{ t }}</p>{% else %}<span class="text-slate-400">—</span>{% endfor %}
+                {% if r.status and r._suggest and r._suggest.suggestion %}<p class="text-sky-700 mt-1" title="{{ r._suggest.text }}">Saran kategori: {{ r._suggest.suggestion.label }}</p>{% endif %}
+              </td>
+              <td class="px-4 py-3 text-right whitespace-nowrap">
+                <a href="{{ url_for('admin.laptop_detail', device_id=r.device_id) }}" class="text-indigo-600 hover:underline font-medium">Detail</a>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">Tidak ada aset yang cocok.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="text-xs text-slate-500 mt-2">{{ rows|length }} dari {{ summary.total }} aset ditampilkan.</p>
+  </section>
+
+  <!-- Windows 11 · Disk · Insight -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <h3 class="text-sm font-semibold text-slate-800 mb-3">Kesiapan Windows 11</h3>
+      <dl class="text-sm space-y-1.5">
+        <div class="flex justify-between"><dt class="text-slate-600">Siap / sudah Windows 11</dt><dd class="font-semibold text-emerald-700 tabular-nums">{{ win11.ready }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-600">Belum memenuhi syarat</dt><dd class="font-semibold text-rose-700 tabular-nums">{{ win11.not_ready }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-600">Tidak terdeteksi</dt><dd class="font-semibold text-slate-600 tabular-nums">{{ win11.unknown }}</dd></div>
+      </dl>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <h3 class="text-sm font-semibold text-slate-800 mb-3">Kesehatan disk</h3>
+      <dl class="text-sm space-y-1.5">
+        <div class="flex justify-between"><dt class="text-slate-600">Baik (≥ 70%)</dt><dd class="font-semibold text-emerald-700 tabular-nums">{{ disk.good }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-600">Perlu dipantau (50–69%)</dt><dd class="font-semibold text-amber-700 tabular-nums">{{ disk.fair }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-600">Rendah (&lt; 50%)</dt><dd class="font-semibold text-rose-700 tabular-nums">{{ disk.poor }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-600">Tidak terdeteksi</dt><dd class="font-semibold text-slate-600 tabular-nums">{{ disk.unknown }}</dd></div>
+      </dl>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <h3 class="text-sm font-semibold text-slate-800 mb-3">Insight &amp; rekomendasi</h3>
+      {% if summary.total %}
+      <p class="text-sm text-slate-700 mb-2"><b>{{ attention.need_action }}</b> dari {{ summary.total }} aset perlu tindakan.</p>
+      <ul class="text-sm text-slate-600 space-y-1">
+        {% if attention.ram_kurang %}<li><b class="text-rose-700">{{ attention.ram_kurang }}</b> RAM di bawah minimum</li>{% endif %}
+        {% if attention.belum_ssd %}<li><b class="text-rose-700">{{ attention.belum_ssd }}</b> belum memakai SSD</li>{% endif %}
+        {% if attention.baterai_lemah %}<li><b class="text-rose-700">{{ attention.baterai_lemah }}</b> baterai lemah (&lt; 60%)</li>{% endif %}
+        {% if not attention.ram_kurang and not attention.belum_ssd and not attention.baterai_lemah %}<li class="text-emerald-700">Tidak ada masalah perangkat keras kritis terdeteksi.</li>{% endif %}
+      </ul>
+      {% else %}<p class="text-sm text-slate-500">Belum ada data.</p>{% endif %}
+      {% if summary.per_group %}
+      <details class="mt-3 text-sm">
+        <summary class="cursor-pointer text-slate-600">Aset per kategori kerja</summary>
+        <ul class="mt-2 space-y-1 text-slate-600">
+          {% for g, n in summary.per_group.items() %}<li class="flex justify-between"><span>{{ wg_label.get(g, g) }}</span><b>{{ n }}</b></li>{% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Perencanaan pengadaan -->
+  <section id="pengadaan">
+    <div class="mb-3">
+      <h2 class="text-lg font-semibold text-slate-900">Perencanaan pengadaan</h2>
+      <p class="text-sm text-slate-500">Prioritas tindak lanjut berdasarkan hasil pemeriksaan dan penilaian perangkat.</p>
+    </div>
+  {% macro kategori(judul, items, warna, desc) %}
   <div class="bg-white rounded-xl border border-slate-200 p-4">
     <div class="flex items-baseline justify-between">
       <div class="text-sm font-semibold text-slate-700">{{ judul }}</div>
@@ -664,7 +784,8 @@ Group{% endblock %} {% block head %}<style>
         <a
           href="{{ url_for('admin.laptop_detail', device_id=u.device_id) }}"
           class="text-indigo-600 hover:underline truncate"
-          >{{ u.holder_name }} — {{ u.laptop }}</a
+          >{{ u.laptop or 'Perangkat' }}{% if u.holder_name %} · {{
+          u.holder_name }}{% endif %}</a
         >
         {% if u.detail %}<span class="text-slate-400 shrink-0"
           >{{ u.detail }}</span
@@ -681,20 +802,20 @@ Group{% endblock %} {% block head %}<style>
   {% endmacro %}
 
   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
-    {{ kategori('Perlu Ganti', pengadaan.perlu_ganti, 'text-rose-600', 'Status
-    kelayakan = Ganti.') }} {{ kategori('Mendekati Pensiun',
-    pengadaan.mendekati_pensiun, 'text-amber-600', 'Estimasi pensiun ≤ ' ~
-    (current_year + 1) ~ '.') }} {{ kategori('Belum Siap Windows 11',
-    pengadaan.belum_win11, 'text-amber-600', 'Indikasi belum memenuhi syarat
-    Windows 11.') }} {{ kategori('Disk Lemah', pengadaan.disk_lemah,
-    'text-rose-600', 'Kesehatan disk < 50%.') }} {{ kategori('Data Kedaluwarsa',
-    pengadaan.kedaluwarsa, 'text-slate-600', 'Pengisian terakhir > 6 bulan lalu
-    — perlu cek ulang.') }}
+    {{ kategori('Perlu penggantian', pengadaan.perlu_ganti, 'text-rose-600',
+    'Status kelayakan = Ganti.') }} {{ kategori('Mendekati estimasi
+    penggantian', pengadaan.mendekati_pensiun, 'text-amber-600', 'Estimasi
+    penggantian ≤ ' ~ (current_year + 1) ~ '.') }} {{ kategori('Belum Siap
+    Windows 11', pengadaan.belum_win11, 'text-amber-600', 'Indikasi belum
+    memenuhi syarat Windows 11.') }} {{ kategori('Kesehatan penyimpanan rendah',
+    pengadaan.disk_lemah, 'text-rose-600', 'Kesehatan disk < 50%.') }} {{
+    kategori('Perlu pemeriksaan ulang', pengadaan.kedaluwarsa, 'text-slate-600',
+    'Pengisian terakhir > 6 bulan lalu — perlu cek ulang.') }}
 
     <!-- Ringkas per kelompok -->
     <div class="bg-white rounded-xl border border-slate-200 p-4">
       <div class="text-sm font-semibold text-slate-700 mb-1">
-        Perlu Tindakan per Kelompok
+        Perlu tindakan per kategori kerja
       </div>
       <p class="text-[11px] text-slate-400 mb-2">
         Jumlah unit upgrade + ganti.
@@ -714,6 +835,7 @@ Group{% endblock %} {% block head %}<style>
       {% endif %}
     </div>
   </div>
+  </section>
   {% endif %}
 </div>
 {% endblock %}

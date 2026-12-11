@@ -1,83 +1,291 @@
-{% extends "base.html" %}
-{% block title %}Edit Data — Inventaris M Group{% endblock %}
-{% block content %}
-<div class="container mx-auto px-4 py-8 max-w-4xl">
+{% extends "base.html" %} {% from "components/ui.html" import required_mark,
+required_help %} {% block title %}Edit Aset — Inventaris IT M Group{% endblock
+%} {# Pertahankan definisi field, tipe input, dan opsi dari backend. #} {% set
+required_fields = ['device_type', 'laptop_status', 'asset_company',
+'asset_status'] %} {% set asset_fields = [ 'device_type', 'asset_no',
+'laptop_status', 'asset_company', 'asset_location', 'asset_status',
+'physical_condition', 'purchase_year', 'work_group', 'work_group_other',
+'accessories', 'issues' ] %} {% set holder_fields = ['holder_name',
+'holder_position', 'holder_company', 'holder_location', 'assigned_at',
+'employee_id'] %} {% set field_labels = { 'device_type': 'Jenis perangkat',
+'asset_no': 'Nomor aset', 'laptop_status': 'Kepemilikan', 'asset_company':
+'Perusahaan pemilik', 'asset_location': 'Lokasi aset', 'asset_status': 'Status
+aset', 'physical_condition': 'Kondisi fisik', 'purchase_year': 'Tahun
+pembelian', 'work_group': 'Kategori kebutuhan kerja', 'work_group_other':
+'Kategori lainnya', 'accessories': 'Kelengkapan perangkat', 'issues': 'Keluhan
+atau keterangan', 'holder_name': 'Nama karyawan', 'holder_position': 'Jabatan',
+'holder_company': 'Perusahaan karyawan', 'holder_location': 'Lokasi penempatan
+karyawan', 'assigned_at': 'Tanggal penyerahan' } %} {% macro render_field(col,
+label, kind) %} {% set cur = sub.get(col) %} {% set mandatory = col in
+required_fields %} {% set control = 'w-full min-w-0 rounded-lg border
+border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 focus:outline-none
+focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500' %}
+<div
+  class="min-w-0 {{ 'sm:col-span-2' if kind == 'textarea' or col in ['issues', 'accessories'] else '' }}"
+>
+  <label
+    for="{{ col }}"
+    class="block text-sm font-medium text-slate-700 mb-1.5"
+  >
+    {{ field_labels.get(col, label) }}{% if mandatory %} {{ required_mark() }}{%
+    endif %}
+  </label>
 
-    <div class="flex items-center justify-between gap-3 flex-wrap mb-6">
-        <div>
-            <h1 class="text-2xl font-bold text-slate-900">Edit Data Submission</h1>
-            <p class="text-sm text-slate-500">
-                {{ sub.holder_name or "—" }} ·
-                {{ (sub.serial_number or sub.asset_no or "tanpa serial") }} ·
-                ID #{{ sub.id }}
-            </p>
-        </div>
-        <a href="{{ url_for('admin.laptop_detail', device_id=sub.device_id) }}"
-           class="text-sm px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50">← Kembali</a>
-    </div>
-
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for cat, msg in messages %}
-      <div class="mb-4 text-sm rounded-lg px-4 py-2.5 {{ 'bg-rose-50 text-rose-700 border border-rose-100' if cat=='error' else 'bg-emerald-50 text-emerald-700 border border-emerald-100' }}">{{ msg }}</div>
-      {% endfor %}
-    {% endwith %}
-
-    <div class="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3 mb-6">
-        Mengedit data ini akan <strong>menghitung ulang skor kelayakan otomatis</strong>.
-        Perubahan hanya berlaku pada submission ini (snapshot), tidak mengubah riwayat lain.
-    </div>
-
-    <form method="POST" class="space-y-6">
-        {% for title, fields in sections %}
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-            <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wide mb-4">{{ title }}</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {% for col, label, kind in fields %}
-                <div class="{{ 'sm:col-span-2' if kind == 'textarea' else '' }}">
-                    <label class="block text-xs font-semibold text-slate-600 mb-1" for="{{ col }}">{{ label }}</label>
-                    {% if kind == 'group' %}
-                        <select id="{{ col }}" name="{{ col }}"
-                                class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-                            <option value="" {{ 'selected' if not sub.get(col) else '' }}>— Belum ditentukan (tidak dinilai) —</option>
-                            {% for g in groups %}
-                            <option value="{{ g.key }}" {{ 'selected' if sub.get(col) == g.key else '' }}>
-                                {{ ("Lainnya" if g.key == "other" else g.label) }}{{ "" if g.is_active else " (nonaktif)" }}
-                            </option>
-                            {% endfor %}
-                        </select>
-                    {% elif kind is string and kind == 'textarea' %}
-                        <textarea id="{{ col }}" name="{{ col }}" rows="2"
-                                  class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">{{ sub.get(col) if sub.get(col) is not none else '' }}</textarea>
-                    {% elif kind is string %}
-                        <input type="{{ kind if kind in ('number', 'date') else 'text' }}"
-                               {{ 'step=any' if kind == 'number' else '' }}
-                               id="{{ col }}" name="{{ col }}"
-                               value="{{ sub.get(col) if sub.get(col) is not none else '' }}"
-                               class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-                    {% else %}
-                        {# kind = list of (value,label) -> select #}
-                        {% set cur = sub.get(col) %}
-                        <select id="{{ col }}" name="{{ col }}"
-                                class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-                            {% for value, opt_label in kind %}
-                            <option value="{{ value }}" {{ 'selected' if (cur is none and value == '') or (cur is not none and (cur|string) == (value|string)) else '' }}>{{ opt_label }}</option>
-                            {% endfor %}
-                        </select>
-                    {% endif %}
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-        {% endfor %}
-
-        <div class="flex items-center gap-3 sticky bottom-4">
-            <button type="submit"
-                    class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold shadow-sm hover:bg-indigo-700">
-                Simpan & Hitung Ulang Skor
-            </button>
-            <a href="{{ url_for('admin.laptop_detail', device_id=sub.device_id) }}"
-               class="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50">Batal</a>
-        </div>
-    </form>
+  {% if kind == 'group' %}
+  <select
+    id="{{ col }}"
+    name="{{ col }}"
+    class="{{ control }}"
+    {%
+    if
+    mandatory
+    %}required{%
+    endif
+    %}
+  >
+    <option value="" {% if not cur %}selected{% endif %}>
+      Belum ditentukan (tidak dinilai)
+    </option>
+    {% set found = namespace(value=false) %} {% for g in groups %} {% if cur ==
+    g.key %}{% set found.value = true %}{% endif %}
+    <option value="{{ g.key }}" {% if cur == g.key %}selected{% endif %}>
+      {{ 'Lainnya' if g.key == 'other' else g.label }}{{ ' (nonaktif)' if not
+      g.is_active else '' }}
+    </option>
+    {% endfor %} {% if cur and not found.value %}
+    <option value="{{ cur }}" selected>{{ cur }} (nilai tersimpan)</option>
+    {% endif %}
+  </select>
+  {% elif kind == 'textarea' %}
+  <textarea
+    id="{{ col }}"
+    name="{{ col }}"
+    rows="3"
+    class="{{ control }} resize-y"
+    {%
+    if
+    mandatory
+    %}required{%
+    endif
+    %}
+  >
+{{ cur if cur is not none else '' }}</textarea
+  >
+  {% elif kind is string %}
+  <input
+    type="{{ kind if kind in ('number', 'date') else 'text' }}"
+    {% if kind == 'number' %}step="any"{% endif %}
+    id="{{ col }}"
+    name="{{ col }}"
+    value="{{ cur if cur is not none else '' }}"
+    class="{{ control }}"
+    {%
+    if
+    mandatory
+    %}required{%
+    endif
+    %}
+  />
+  {% else %} {% set selected = namespace(found=false, empty=false) %} {% for
+  value, opt_label in kind %} {% if value|string == '' %}{% set selected.empty =
+  true %}{% endif %} {% if (cur is none and value == '') or (cur is not none and
+  (cur|string) == (value|string)) %}{% set selected.found = true %}{% endif %}
+  {% endfor %}
+  <select
+    id="{{ col }}"
+    name="{{ col }}"
+    class="{{ control }}"
+    {%
+    if
+    mandatory
+    %}required{%
+    endif
+    %}
+  >
+    {% if not selected.empty %}
+    <option value="" {% if cur is none or cur == '' %}selected{% endif %}>
+      {{ 'Pilih ' ~ field_labels.get(col, label)|lower if mandatory else 'Belum
+      ditentukan' }}
+    </option>
+    {% endif %} {% for value, opt_label in kind %}
+    <option
+      value="{{ value }}"
+      {% if (cur is none and value == '') or (cur is not none and (cur|string) == (value|string)) %}selected{% endif %}
+    >
+      {{ opt_label }}
+    </option>
+    {% endfor %} {% if cur is not none and cur != '' and not selected.found %}
+    <option value="{{ cur }}" selected>{{ cur }} (nilai tersimpan)</option>
+    {% endif %}
+  </select>
+  {% endif %} {% if col == 'work_group' %}
+  <p class="mt-1.5 text-xs text-slate-500">
+    Digunakan sebagai parameter penilaian kelayakan perangkat.
+  </p>
+  {% elif col == 'asset_no' %}
+  <p class="mt-1.5 text-xs text-slate-500">
+    Kosongkan jika aset belum memiliki nomor inventaris.
+  </p>
+  {% endif %}
 </div>
+{% endmacro %} {% block content %} {# Susun ulang field berdasarkan key, bukan
+judul section dari backend. #} {% set catalog = namespace(fields={},
+other_groups=[]) %} {% for section_title, fields in sections %} {% set remaining
+= namespace(fields=[]) %} {% for col, label, kind in fields %} {% if col in
+asset_fields or col in holder_fields %} {% set _ = catalog.fields.update({col:
+(label, kind)}) %} {% else %} {% set remaining.fields = remaining.fields +
+[(col, label, kind)] %} {% endif %} {% endfor %} {% if remaining.fields %} {%
+set catalog.other_groups = catalog.other_groups + [(section_title,
+remaining.fields)] %} {% endif %} {% endfor %} {% set detail_url =
+url_for('admin.laptop_detail', device_id=sub.device_id) %}
+
+<main class="mx-auto w-full max-w-4xl px-4 py-8 sm:py-10">
+  <a
+    href="{{ detail_url }}"
+    class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-indigo-600"
+  >
+    {{ icon('arrow-left', 'w-4 h-4') }} Kembali ke detail aset
+  </a>
+
+  <header class="mt-4 mb-6">
+    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+      Edit Aset
+    </h1>
+    <p class="mt-2 text-sm text-slate-500">
+      {{ sub.get('asset_no') or sub.get('serial_number') or 'Aset tanpa nomor
+      inventaris' }}
+      <span class="mx-1 text-slate-300">·</span> ID pencatatan #{{ sub.id }}
+    </p>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %} {% for cat,
+  msg in messages %}
+  <div
+    role="{{ 'alert' if cat == 'error' else 'status' }}"
+    class="mb-4 rounded-lg border px-4 py-3 text-sm {{ 'bg-rose-50 text-rose-700 border-rose-100' if cat == 'error' else 'bg-emerald-50 text-emerald-700 border-emerald-100' }}"
+  >
+    {{ msg }}
+  </div>
+  {% endfor %} {% endwith %}
+
+  <form method="POST" class="space-y-5">
+    {% if csrf_token is defined %}<input
+      type="hidden"
+      name="csrf_token"
+      value="{{ csrf_token() }}"
+    />{% endif %}
+
+    <section class="rounded-xl border border-slate-200 bg-white">
+      <header
+        class="flex items-start gap-3 border-b border-slate-100 p-5 sm:px-6"
+      >
+        <span
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"
+          >{{ icon('document', 'w-5 h-5') }}</span
+        >
+        <div>
+          <h2 class="font-semibold text-slate-900">Informasi Aset</h2>
+          <p class="mt-0.5 text-xs text-slate-500">
+            Identitas, kepemilikan, lokasi, dan kondisi aset.
+          </p>
+        </div>
+      </header>
+      <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 sm:p-6">
+        {% for col in asset_fields %} {% if col in catalog.fields %} {% set
+        label, kind = catalog.fields[col] %} {{ render_field(col, label, kind)
+        }} {% endif %} {% endfor %}
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-slate-200 bg-white">
+      <header
+        class="flex items-start gap-3 border-b border-slate-100 p-5 sm:px-6"
+      >
+        <span
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"
+          >{{ icon('desktop', 'w-5 h-5') }}</span
+        >
+        <div>
+          <h2 class="font-semibold text-slate-900">Spesifikasi Perangkat</h2>
+          <p class="mt-0.5 text-xs text-slate-500">
+            Perbarui spesifikasi yang perlu dikoreksi atau dilengkapi.
+          </p>
+        </div>
+      </header>
+      <div class="divide-y divide-slate-100">
+        {% for section_title, fields in catalog.other_groups %}
+        <div class="p-5 sm:p-6">
+          <h3 class="mb-3 text-sm font-semibold text-slate-700">
+            {{ section_title }}
+          </h3>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {% for col, label, kind in fields %}{{ render_field(col, label,
+            kind) }}{% endfor %}
+          </div>
+        </div>
+        {% else %}
+        <p class="p-5 text-sm text-slate-500">
+          Belum ada kolom spesifikasi yang tersedia.
+        </p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-slate-200 bg-white">
+      <header
+        class="flex items-start gap-3 border-b border-slate-100 p-5 sm:px-6"
+      >
+        <span
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"
+          >{{ icon('users', 'w-5 h-5') }}</span
+        >
+        <div class="flex-1">
+          <h2 class="font-semibold text-slate-900">Pengguna Aset</h2>
+          <p class="mt-0.5 text-xs text-slate-500">
+            Informasi karyawan yang menggunakan aset.
+          </p>
+        </div>
+        <span class="text-xs text-slate-500">Opsional</span>
+      </header>
+      <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 sm:p-6">
+        {% for col in holder_fields %} {% if col in catalog.fields %} {% set
+        label, kind = catalog.fields[col] %} {{ render_field(col, label, kind)
+        }} {% endif %} {% endfor %}
+        <p class="sm:col-span-2 text-xs text-slate-500">
+          Kosongkan informasi pengguna jika belum ada karyawan yang tercatat.
+        </p>
+      </div>
+    </section>
+
+    <div class="space-y-3 px-1">
+      {{ required_help() }}
+      <div
+        class="flex items-start gap-2 text-xs leading-relaxed text-slate-500"
+      >
+        {{ icon('info-circle', 'w-4 h-4 shrink-0 mt-px') }}
+        <p>
+          Perubahan hanya berlaku pada pencatatan ini, bukan riwayat lainnya.
+          Skor kelayakan dihitung ulang oleh sistem sesuai parameter yang
+          berlaku.
+        </p>
+      </div>
+    </div>
+
+    <div
+      class="sticky bottom-0 z-10 -mx-1 flex flex-wrap justify-end gap-3 border-t border-slate-200 bg-slate-50/95 px-1 py-4 backdrop-blur-sm"
+    >
+      <a
+        href="{{ detail_url }}"
+        class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+        >Batal</a
+      >
+      <button
+        type="submit"
+        class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+      >
+        Simpan perubahan
+      </button>
+    </div>
+  </form>
+</main>
 {% endblock %}

@@ -1,0 +1,5 @@
+# Template Jinja (sintaks {% %} / {{ }}) tidak aman diformat Prettier:
+# ekspresi di dalam tag HTML (mis. <option {% if a == b %}selected{% endif %}>)
+# terpecah & rusak. Jangan format file ini.
+templates/
+*.html

@@ -1,598 +1,288 @@
-{% extends "base.html" %} {% block title %}Laporan Kelayakan Laptop — Inventaris
-M Group{% endblock %} {% block content %} {% set s = settings %} {% macro
-vonis(st) -%} {% if st == 'eligible' %}<span
-  style="color: #047857; font-weight: 600"
-  >Layak</span
->
-{% elif st == 'upgrade' %}<span style="color: #b45309; font-weight: 600"
-  >Upgrade</span
->
-{% elif st == 'replace' %}<span style="color: #b91c1c; font-weight: 600"
-  >Ganti</span
->
-{% else %}<span style="color: #64748b">—</span>{% endif %} {%- endmacro %}
+{% extends "base.html" %}
+{% block title %}Laporan Inventaris IT — M Group{% endblock %}
+{% block content %}
+{% set s = settings %}
+{% macro vonis(st) -%}
+  {% if st == 'eligible' %}<span style="color:#047857;font-weight:600">Layak</span>
+  {% elif st == 'upgrade' %}<span style="color:#b45309;font-weight:600">Perlu upgrade</span>
+  {% elif st == 'replace' %}<span style="color:#b91c1c;font-weight:600">Perlu penggantian</span>
+  {% else %}<span style="color:#64748b">Belum dinilai / tidak diketahui</span>{% endif %}
+{%- endmacro %}
+{% macro val(v, suffix='') -%}
+  {% if v is defined and v is not none and v != '' %}{{ v }}{{ suffix }}{% else %}—{% endif %}
+{%- endmacro %}
+{% macro enum(kind, v) -%}
+  {% if v is defined and v is not none and v != '' %}
+    {% if labels is defined %}{{ labels.label(kind, v, v) }}{% else %}{{ v }}{% endif %}
+  {% else %}—{% endif %}
+{%- endmacro %}
 
 <style>
-  /* Gaya ramah-Word: tabel bergaris, tipografi netral. Hanya berlaku di #laporan. */
-  #laporan {
-    max-width: 880px;
-    margin: 0 auto;
-    background: #fff;
-    color: #111;
-    font-family: Georgia, "Times New Roman", serif;
-    line-height: 1.55;
-  }
-  #laporan h1 {
-    font-size: 22px;
-    margin: 0 0 4px;
-  }
-  #laporan h2 {
-    font-size: 17px;
-    margin: 26px 0 8px;
-    border-bottom: 2px solid #334155;
-    padding-bottom: 3px;
-  }
-  #laporan h3 {
-    font-size: 14px;
-    margin: 16px 0 6px;
-  }
-  #laporan p,
-  #laporan li {
-    font-size: 12.5px;
-  }
-  #laporan table {
-    border-collapse: collapse;
-    width: 100%;
-    margin: 8px 0 14px;
-    font-size: 11.5px;
-  }
-  #laporan th,
-  #laporan td {
-    border: 1px solid #94a3b8;
-    padding: 5px 7px;
-    text-align: left;
-    vertical-align: top;
-  }
-  #laporan th {
-    background: #f1f5f9;
-    font-weight: 700;
-  }
-  #laporan .muted {
-    color: #475569;
-  }
-  #laporan .small {
-    font-size: 11px;
-  }
-  #laporan ol.refs li {
-    margin-bottom: 5px;
-  }
-  #laporan .kpi td {
-    font-size: 13px;
-    text-align: center;
-  }
-  #laporan .kpi .big {
-    font-size: 22px;
-    font-weight: 700;
-  }
-  #toolbar {
-    max-width: 880px;
-    margin: 0 auto 14px;
-  }
+  #toolbar, #laporan { max-width: 1060px; margin: 0 auto; }
+  #laporan { background: #fff; color: #0f172a; font-family: Arial, sans-serif; line-height: 1.5; padding: 36px; border: 1px solid #e2e8f0; border-radius: 12px; }
+  #laporan h1 { font-size: 25px; font-weight: 700; margin: 0 0 5px; }
+  #laporan h2 { font-size: 17px; font-weight: 700; margin: 26px 0 10px; border-bottom: 1px solid #cbd5e1; padding-bottom: 5px; }
+  #laporan h3 { font-size: 14px; font-weight: 700; margin: 16px 0 6px; }
+  #laporan p, #laporan li { font-size: 13px; }
+  #laporan p { margin: 6px 0; }
+  #laporan table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; font-size: 11.5px; }
+  #laporan th, #laporan td { border: 1px solid #cbd5e1; padding: 6px 7px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  #laporan th { background: #f1f5f9; font-weight: 700; }
+  #laporan .muted { color: #475569; }
+  #laporan .small { font-size: 11px; }
+  #laporan ul { list-style: disc; padding-left: 20px; }
+  #laporan ol { list-style: decimal; padding-left: 20px; }
+  #laporan ol.refs li { margin-bottom: 5px; }
+  #laporan .kpi td, #laporan .kpi th { text-align: center; }
+  #laporan .kpi .big { font-size: 21px; font-weight: 700; }
+  @media screen and (max-width: 640px) { #laporan { padding: 16px; } #laporan table { display: block; overflow-x: auto; } }
   @media print {
-    #toolbar,
-    nav,
-    header,
-    .no-print {
-      display: none !important;
-    }
-    #laporan {
-      max-width: 100%;
-    }
+    @page { size: A4 landscape; margin: 12mm; }
+    #toolbar, nav, .no-print { display: none !important; }
+    body { background: white !important; }
+    #report-shell { padding: 0 !important; }
+    #laporan { max-width: none; padding: 0; border: 0; border-radius: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    #laporan h2, #laporan h3 { break-after: avoid; }
+    #laporan tr { break-inside: avoid; }
+    #laporan thead { display: table-header-group; }
   }
 </style>
 
-<div class="container mx-auto px-4 py-8">
-  <div id="toolbar" class="flex items-center gap-2 flex-wrap no-print">
-    <a
-      href="{{ url_for('admin.dashboard') }}"
-      class="text-sm px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50"
-      >← Dashboard</a
-    >
-    <button
-      onclick="selectLaporan()"
-      class="text-sm px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700"
-    >
-      Pilih semua isi laporan (lalu Ctrl+C → tempel ke Word)
-    </button>
-    <button
-      onclick="window.print()"
-      class="text-sm px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50"
-    >
-      Cetak / Simpan PDF
-    </button>
-    <form method="GET" class="flex items-center gap-1 ml-auto">
-      <label class="text-xs text-slate-500">Target jumlah karyawan:</label>
-      <input
-        type="number"
-        name="target"
-        value="{{ coverage.target if coverage else '' }}"
-        placeholder="mis. 120"
-        class="w-24 px-2 py-1.5 text-sm rounded-lg border border-slate-200"
-      />
-      <button
-        class="text-sm px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50"
-      >
-        Terapkan
-      </button>
-    </form>
+<main id="report-shell" class="container mx-auto px-4 py-6 md:py-8">
+  <div id="toolbar" class="mb-5 space-y-3 no-print">
+    <a href="{{ url_for('admin.dashboard') }}" class="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-indigo-600">{{ icon('arrow-left', 'w-4 h-4') }} Kembali ke inventaris</a>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Laporan Inventaris IT</h1>
+        <p class="mt-1 text-sm text-slate-500">Ringkasan aset, penilaian kelayakan, dan kebutuhan pengadaan.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="selectLaporan()" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50">Pilih isi untuk Word</button>
+        <button type="button" onclick="window.print()" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Cetak / Simpan PDF</button>
+      </div>
+    </div>
+    <p id="copy-help" role="status" class="text-xs text-slate-500">Untuk Word, pilih isi laporan, lalu salin dan tempel ke dokumen.</p>
+    <details class="rounded-lg border border-slate-200 bg-white p-3 text-sm" {% if coverage %}open{% endif %}>
+      <summary class="cursor-pointer font-medium text-slate-700">Pengaturan cakupan karyawan (opsional)</summary>
+      <form method="GET" class="mt-3 flex flex-wrap items-end gap-2">
+        <div><label for="target" class="block text-xs text-slate-500 mb-1">Target jumlah karyawan</label>
+        <input id="target" type="number" min="1" step="1" name="target" value="{{ coverage.target if coverage else '' }}" placeholder="Contoh: 120" class="w-40 rounded-lg border border-slate-200 px-3 py-2 text-sm"></div>
+        <button type="submit" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm hover:bg-slate-50">Terapkan</button>
+      </form>
+    </details>
   </div>
-
-  <div id="laporan">
-    <h1>Laporan Uji Kelayakan Laptop Karyawan</h1>
-    <p class="muted small">
-      PT M Group · Tim IT · Dihasilkan otomatis {{ generated }} · {{
-      report.summary.total }} laptop terdata.
-    </p>
-
-    <!-- ====== 1. KONTEKS & TUJUAN ====== -->
-    <h2>1. Konteks & Tujuan</h2>
-    <p>
-      Dokumen ini memuat hasil <strong>uji kelayakan laptop</strong> seluruh
-      karyawan M Group (status tetap, kontrak, magang, hingga lapangan). Data
-      spesifikasi tiap laptop dikumpulkan otomatis oleh program pendata
-      (<em>collector</em>) yang dijalankan langsung di perangkat karyawan, lalu
-      karyawan melengkapi data diri lewat formulir web. Sistem menilai tiap
-      laptop terhadap kebutuhan perannya dan menghasilkan
-      <strong>skor kelayakan</strong> serta
-      <strong>vonis: Layak / Upgrade / Ganti</strong>.
-    </p>
-    <p>
-      Tujuannya membantu tim IT mengambil keputusan berbasis data: laptop mana
-      yang masih layak, mana yang cukup di-<em>upgrade</em> (mis. tambah
-      RAM/SSD), dan mana yang sebaiknya diganti — sekaligus menjadi dasar
-      perencanaan anggaran pengadaan dan prioritasnya.
-    </p>
-
-    <!-- ====== 2. STANDAR & METODOLOGI PENILAIAN ====== -->
-    <h2>2. Standar &amp; Metodologi Penilaian</h2>
-
-    <h3>2.1. Apa yang dinilai</h3>
-    <p>Tiap laptop dinilai pada tiga skor (0–100):</p>
-    <ul>
-      <li>
-        <strong>Skor Spek</strong> — kualitas perangkat keras (CPU, RAM,
-        penyimpanan, baterai) terhadap kebutuhan kelompok kerjanya.
-      </li>
-      <li>
-        <strong>Skor Beban</strong> — ketahanan terhadap beban kerja nyata:
-        tekanan pemakaian (RAM &amp; CPU terpakai saat dicek) dan kecukupan RAM
-        terhadap peran.
-      </li>
-      <li>
-        <strong>Skor Total</strong> — gabungan keduanya, menjadi angka utama
-        vonis.
-      </li>
-    </ul>
-
-    <h3>2.2. Cara perhitungan (rumus)</h3>
-    <table>
+  <article id="laporan" style="font-family:Arial,sans-serif;color:#0f172a">
+    <h1>Laporan Inventaris IT</h1>
+    <p class="muted small">M Group · Tim IT · {{ generated }}</p>
+    <p>Ringkasan perangkat yang tercatat dalam inventaris, hasil pemeriksaan spesifikasi, dan prioritas tindak lanjut. Informasi pengguna bersifat opsional. Spesifikasi dapat diperoleh melalui pemeriksaan otomatis atau pengisian manual.</p>
+<!-- ====== 3. RINGKASAN ARMADA ====== -->
+    <h2>1. Ringkasan Inventaris &amp; Kelayakan</h2>
+    <table class="kpi" style="border-collapse:collapse;width:100%;font-size:11.5px">
+      <thead><tr><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Total perangkat</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Layak</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Perlu upgrade</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Perlu penggantian</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Skor rata-rata</th></tr></thead>
       <tr>
-        <th style="width: 34%">Komponen</th>
-        <th>Rumus / aturan</th>
-      </tr>
-      <tr>
-        <td>CPU points</td>
-        <td>clamp(100 × PassMark ÷ CPU&nbsp;ideal, 0–100)</td>
-      </tr>
-      <tr>
-        <td>RAM points</td>
-        <td>clamp(100 × RAM&nbsp;GB ÷ RAM&nbsp;ideal, 0–100)</td>
-      </tr>
-      <tr>
-        <td>Storage points</td>
-        <td>
-          SSD NVMe 100 · SSD SATA 85 · HDD saja 25 · tak terdeteksi 50 (× faktor
-          kesehatan disk)
-        </td>
-      </tr>
-      <tr>
-        <td>Battery points</td>
-        <td>
-          kesehatan baterai (kapasitas&nbsp;penuh ÷ desain × 100); netral bila
-          tak ada data
-        </td>
-      </tr>
-      <tr>
-        <td><strong>Skor Spek</strong></td>
-        <td>
-          rata-rata <em>berbobot</em> komponen di atas (bobot per profil, lihat
-          §2.3)
-        </td>
-      </tr>
-      <tr>
-        <td>Tekanan pemakaian</td>
-        <td>
-          ≤ 60% → 100; 60–100% turun linier ke 0 (rata-rata RAM% &amp; CPU%
-          terpakai)
-        </td>
-      </tr>
-      <tr>
-        <td>Kecukupan RAM</td>
-        <td>clamp(100 × RAM&nbsp;GB ÷ RAM&nbsp;minimum, 0–100)</td>
-      </tr>
-      <tr>
-        <td><strong>Skor Beban</strong></td>
-        <td>
-          0.5 × tekanan + 0.5 × kecukupan RAM (−10 bila sisa penyimpanan OS &lt;
-          15%)
-        </td>
-      </tr>
-      <tr>
-        <td><strong>Skor Total</strong></td>
-        <td>
-          {{ s.blend_spec }} × Skor&nbsp;Spek + {{ s.blend_load }} ×
-          Skor&nbsp;Beban
-        </td>
-      </tr>
-      <tr>
-        <td><strong>Vonis</strong></td>
-        <td>
-          ≥ {{ s.status_eligible_min|int }} → <strong>Layak</strong> · {{
-          s.status_upgrade_min|int }}–{{ (s.status_eligible_min-1)|int }} →
-          <strong>Upgrade</strong> · &lt; {{ s.status_upgrade_min|int }} →
-          <strong>Ganti</strong> (dapat diturunkan oleh aturan paksa: RAM &lt;
-          minimum, belum SSD, atau CPU di bawah batas)
-        </td>
-      </tr>
-      <tr>
-        <td><strong>Masa pakai (EOL)</strong></td>
-        <td>
-          tahun beli + {{ s.base_lifespan_years|int }} tahun (laptop pribadi
-          tidak disusutkan)
-        </td>
+        <td class="big" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ report.summary.total }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;"><span class="big" style="color:#047857">{{ report.summary.per_status.eligible }}</span><br><span class="small muted">{{ report.summary.pct.eligible }}%</span></td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;"><span class="big" style="color:#b45309">{{ report.summary.per_status.upgrade }}</span><br><span class="small muted">{{ report.summary.pct.upgrade }}%</span></td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;"><span class="big" style="color:#b91c1c">{{ report.summary.per_status.replace }}</span><br><span class="small muted">{{ report.summary.pct.replace }}%</span></td>
+        <td class="big" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ report.summary.avg_score if report.summary.avg_score is not none else '—' }}</td>
       </tr>
     </table>
+    <p class="small muted">Jumlah total dan persentase mengikuti agregat yang disediakan sistem. Status kelayakan bukan status operasional aset. Aset tanpa hasil penilaian tidak otomatis dianggap layak.</p>
 
-    <h3>2.3. Tabel standar kebutuhan per profil</h3>
-    <p class="small muted">
-      10 kelompok kerja dipetakan ke {{ profiles|length }}
-      <strong>profil kebutuhan</strong>; kelompok dengan beban serupa berbagi
-      satu profil. CPU = skor PassMark multi-thread; RAM dalam GB. Bobot tiap
-      baris berjumlah 1.0.
-    </p>
-    <table>
+
+    <!-- Daftar aset tidak boleh disusun dari employees: aset tanpa pengguna akan hilang.
+         Opsional: route admin.report mengirim asset_rows berisi satu baris terbaru per perangkat.
+         Gunakan nama field seperti rows pada dashboard, dengan tambahan fields spesifikasi bila tersedia. -->
+    <h2>2. Daftar Aset &amp; Spesifikasi</h2>
+    {% if asset_rows is defined and asset_rows is not none %}
+    <p class="small muted">{{ asset_rows|length }} aset ditampilkan. Informasi pengguna yang kosong tidak menghalangi aset tampil dalam daftar.</p>
+    <table style="border-collapse:collapse;width:100%;font-size:11.5px">
+      <thead><tr><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">No.</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Identitas aset</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Perusahaan / lokasi</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Status aset</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Spesifikasi</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Pengguna</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Kelayakan</th></tr></thead>
+      <tbody>
+      {% for a in asset_rows %}
       <tr>
-        <th>Profil</th>
-        <th>Kelompok (anggota)</th>
-        <th>CPU min</th>
-        <th>CPU ideal</th>
-        <th>RAM min</th>
-        <th>RAM ideal</th>
-        <th>Bobot CPU/RAM/Sto/Bat</th>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ loop.index }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;"><strong>{{ (a.device_brand|default('', true) ~ ' ' ~ a.device_model|default('', true))|trim or 'Perangkat' }}</strong><br>
+          {{ enum(labels.DEVICE_TYPE if labels is defined else none, a.device_type) }}<br>No. aset: {{ val(a.asset_no) }}<br>SN: {{ val(a.serial_number|default(a.device_serial|default(''), true)) }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ val(a.asset_company) }}<br><span class="muted">{{ val(a.asset_location) }}</span><br>{{ enum(labels.OWNERSHIP if labels is defined else none, a.laptop_status) }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ enum(labels.ASSET_STATUS if labels is defined else none, a.asset_status) }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ val(a.cpu_model) }}<br>RAM: {{ val(a.ram_gb, ' GB') }}<br>SSD: {{ val(a.ssd_gb, ' GB') }} · HDD: {{ val(a.hdd_gb, ' GB') }}<br>OS: {{ val(a.os_name) }}{% if a.issues is defined and a.issues and a.issues != 'Tidak ada' %}<br>Keluhan: {{ a.issues }}{% endif %}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ val(a.holder_name) }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ vonis(a.status) }}<br>Skor: {{ val(a.score_total) }}</td>
       </tr>
+      {% else %}<tr><td colspan="7" class="muted" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">Belum ada aset yang tercatat.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="small muted">Daftar lengkap aset belum tersedia pada sumber data laporan ini. Daftar karyawan di lampiran tidak mewakili seluruh aset, khususnya perangkat tanpa pengguna. Lihat daftar inventaris untuk rincian aset.</p>
+    {% endif %}
+
+
+<!-- ====== 5. DAFTAR PRIORITAS TINDAKAN ====== -->
+    <h2>3. Prioritas Tindakan Aset</h2>
+    <p class="small muted">Urutan mengikuti hasil prioritas sistem: penggantian terlebih dahulu, kemudian skor terendah.</p>
+    <table style="border-collapse:collapse;width:100%;font-size:11.5px">
+      <thead><tr><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">No</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Perangkat</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Pengguna</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Kategori</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Skor</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Kelayakan</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Alasan / tindakan</th></tr></thead>
+      {% for p in report.priority %}
+      <tr>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ loop.index }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ p.laptop or 'Perangkat' }}<br><span class="small muted">{{ p.serial or '—' }}</span>{% if p.asset_no is defined and p.asset_no %}<br><span class="small muted">Aset: {{ p.asset_no }}</span>{% endif %}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ p.holder or '—' }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ p.group or '—' }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ p.score if p.score is not none else '—' }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ vonis(p.status) }}</td>
+        <td class="small" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{% for r in p.reasons %}• {{ r }}<br>{% endfor %}</td>
+      </tr>
+      {% endfor %}
+      {% if not report.priority %}<tr><td colspan="7" class="muted" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">Tidak ada aset dalam daftar prioritas yang tersedia. Hal ini tidak berarti seluruh aset sudah dinilai atau layak.</td></tr>{% endif %}
+    </table>
+
+<!-- ====== 6. RENCANA PENGADAAN & EOL ====== -->
+    <h2>4. Perencanaan Pengadaan &amp; Masa Pakai</h2>
+    <p class="small muted">Estimasi tahun penggantian = tahun beli + {{ s.base_lifespan_years|int }}. Tahun ini: {{ current_year }}.</p>
+    <table style="border-collapse:collapse;width:100%;font-size:11.5px">
+      <thead><tr><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Estimasi penggantian (EOL)</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Jumlah unit</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Keterangan</th></tr></thead>
+      {% for year, n in report.eol_by_year %}
+      <tr>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ year }}</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ n }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{% if year <= current_year %}<span style="color:#b91c1c;font-weight:600">Mencapai atau melewati estimasi — tinjau kebutuhan penggantian</span>{% elif year == current_year + 1 %}<span style="color:#b45309">Mendekati — siapkan anggaran</span>{% else %}Belum mencapai estimasi penggantian{% endif %}</td>
+      </tr>
+      {% endfor %}
+      {% if not report.eol_by_year %}<tr><td colspan="3" class="muted" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">Belum ada data tahun beli.</td></tr>{% endif %}
+      {% if report.no_eol %}<tr><td class="muted" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">Tanpa data</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ report.no_eol }}</td><td class="muted" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">Estimasi tidak tersedia, misalnya tahun beli belum diisi atau perangkat pribadi</td></tr>{% endif %}
+    </table>
+
+<!-- ====== 4. RINCIAN PER KELOMPOK ====== -->
+    <h2>5. Kelayakan per Kategori Kebutuhan Kerja</h2>
+    <table style="border-collapse:collapse;width:100%;font-size:11.5px">
+      <thead><tr><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Kategori</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Unit</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Layak</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Upgrade</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Ganti</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Skor rata-rata</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">RAM &lt; min</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">CPU &lt; min</th></tr></thead>
+      {% for g in report.per_group %}
+      <tr>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ g.label }}</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ g.count }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ g.eligible }}</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ g.upgrade }}</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ g.replace }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ g.avg_score if g.avg_score is not none else '—' }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ g.ram_low if g.ram_low is not none else '—' }}</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ g.cpu_low if g.cpu_low is not none else '—' }}</td>
+      </tr>
+      {% endfor %}
+      {% if not report.per_group %}<tr><td colspan="8" class="muted" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">Belum ada data.</td></tr>{% endif %}
+    </table>
+
+<!-- ====== LAMPIRAN A ====== -->
+    <h2>Lampiran A — Karyawan &amp; Perangkat Terakhir Tercatat</h2>
+    <p class="small muted">{{ employees|length }} baris data karyawan. Perangkat yang tampil merupakan pencatatan terakhir, bukan daftar seluruh aset atau penempatan aktif.</p>
+    <table style="border-collapse:collapse;width:100%;font-size:11.5px">
+      <thead><tr><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">No</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Nama</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Perusahaan</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Status karyawan</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Kategori</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Perangkat</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">RAM</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Skor</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Kelayakan</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Beli</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">EOL</th></tr></thead>
+      {% for e in employees %}
+      <tr>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ loop.index }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ e.emp_full_name or e.holder_name or '-' }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ e.emp_company or e.holder_company or '-' }}</td>
+        <td class="small" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ emp_status_label.get(e.emp_status, e.emp_status or '-') }}</td>
+        <td class="small" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ group_label(e) }}</td>
+        <td class="small" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ (e.device_brand or '-') ~ ' ' ~ (e.device_model or '') }}<br><span class="muted">{{ e.serial_number or e.device_serial or '-' }}</span></td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ e.ram_gb or '—' }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ e.score_total if e.score_total is not none else '—' }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ vonis(e.status) }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ e.purchase_year or '—' }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ e.eol_year or '—' }}</td>
+      </tr>
+      {% endfor %}
+      {% if not employees %}<tr><td colspan="11" class="muted" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">Belum ada karyawan terdata.</td></tr>{% endif %}
+    </table>
+
+<!-- ====== LAMPIRAN B ====== -->
+    <h2>Lampiran B — Cakupan Pendataan Karyawan</h2>
+    {% if coverage %}
+    <table style="border-collapse:collapse;width:100%;font-size:11.5px">
+      <thead><tr><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Target jumlah karyawan</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Sudah terdata</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Belum terdata</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Cakupan</th></tr></thead>
+      <tr>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ coverage.target }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ coverage.terdata }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;"><strong style="color:#b91c1c">{{ coverage.belum }}</strong></td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{% if coverage.target and coverage.target > 0 %}{{ ((coverage.terdata / coverage.target) * 100)|round|int }}%{% else %}—{% endif %}</td>
+      </tr>
+    </table>
+    <p class="small muted">Cakupan ini mengukur jumlah karyawan, bukan jumlah aset. Daftar nama karyawan yang belum terdata memerlukan data master karyawan yang lengkap.</p>
+    {% else %}
+    <p class="small muted">Target jumlah karyawan belum ditentukan. Gunakan pengaturan cakupan di atas jika diperlukan. Cakupan karyawan tidak digunakan sebagai ukuran kelengkapan inventaris aset.</p>
+    {% endif %}
+
+<!-- ====== 2. STANDAR & METODOLOGI PENILAIAN ====== -->
+    <h2>Lampiran C — Metodologi Penilaian</h2>
+
+    <h3>C.1. Apa yang dinilai</h3>
+    <p>Perangkat yang dinilai memiliki tiga skor (0–100):</p>
+    <ul>
+      <li><strong>Skor Spesifikasi</strong> — kualitas perangkat keras (CPU, RAM, penyimpanan, baterai)
+      terhadap kebutuhan kelompok kerjanya.</li>
+      <li><strong>Skor Beban Kerja</strong> — ketahanan terhadap beban kerja nyata: tekanan pemakaian
+      (RAM &amp; CPU terpakai saat dicek) dan kecukupan RAM terhadap peran.</li>
+      <li><strong>Skor Total</strong> — gabungan keduanya, menjadi dasar status kelayakan.</li>
+    </ul>
+
+    <h3>C.2. Cara perhitungan (rumus)</h3>
+    <table style="border-collapse:collapse;width:100%;font-size:11.5px">
+      <thead><tr><th style="width:34%">Komponen</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Rumus / aturan</th></tr></thead>
+      <tr><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">CPU points</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">clamp(100 × PassMark ÷ CPU&nbsp;ideal, 0–100)</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">RAM points</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">clamp(100 × RAM&nbsp;GB ÷ RAM&nbsp;ideal, 0–100)</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">Storage points</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">SSD NVMe 100 · SSD SATA 85 · HDD saja 25 · tak terdeteksi 50 (× faktor kesehatan disk)</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">Battery points</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">kesehatan baterai (kapasitas&nbsp;penuh ÷ desain × 100); netral bila tak ada data</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;"><strong>Skor Spesifikasi</strong></td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">rata-rata <em>berbobot</em> komponen di atas (bobot per profil, lihat §C.3)</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">Tekanan pemakaian</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">≤ 60% → 100; 60–100% turun linier ke 0 (rata-rata RAM% &amp; CPU% terpakai)</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">Kecukupan RAM</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">clamp(100 × RAM&nbsp;GB ÷ RAM&nbsp;minimum, 0–100)</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;"><strong>Skor Beban Kerja</strong></td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">0.5 × tekanan + 0.5 × kecukupan RAM (−10 bila sisa penyimpanan OS &lt; 15%)</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;"><strong>Skor Total</strong></td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ s.blend_spec }} × Skor&nbsp;Spesifikasi + {{ s.blend_load }} × Skor&nbsp;Beban Kerja</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;"><strong>Status kelayakan</strong></td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">≥ {{ s.status_eligible_min|int }} → <strong>Layak</strong> · {{ s.status_upgrade_min|int }}–{{ (s.status_eligible_min-1)|int }} → <strong>Upgrade</strong> · &lt; {{ s.status_upgrade_min|int }} → <strong>Ganti</strong> (dapat diturunkan oleh aturan paksa: RAM &lt; minimum, belum SSD, atau CPU di bawah batas)</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;"><strong>Masa pakai (EOL)</strong></td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">tahun beli + {{ s.base_lifespan_years|int }} tahun (perangkat pribadi tidak disusutkan)</td></tr>
+    </table>
+
+    <h3>C.3. Tabel standar kebutuhan per profil</h3>
+    <p class="small muted">Kategori kebutuhan kerja dipetakan ke {{ profiles|length }} <strong>profil kebutuhan</strong>;
+    kelompok dengan beban serupa berbagi satu profil. CPU = skor PassMark multi-thread; RAM dalam GB.
+    Bobot tiap baris berjumlah 1.0.</p>
+    <table style="border-collapse:collapse;width:100%;font-size:11.5px">
+      <thead><tr>
+        <th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Profil</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Kelompok (anggota)</th>
+        <th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">CPU min</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">CPU ideal</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">RAM min</th><th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">RAM ideal</th>
+        <th style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;background:#f1f5f9;font-weight:700;">Bobot CPU/RAM/Sto/Bat</th>
+      </tr></thead>
       {% for p in profiles %}
       <tr>
-        <td><strong>{{ p.label }}</strong></td>
-        <td class="small">
-          {% for m in members.get(p.key, []) %}{{ m.label }}{% if not loop.last
-          %}, {% endif %}{% endfor %}
-        </td>
-        <td>{{ '{:,}'.format(p.cpu_floor).replace(',', '.') }}</td>
-        <td>{{ '{:,}'.format(p.cpu_ideal).replace(',', '.') }}</td>
-        <td>{{ p.ram_min }}</td>
-        <td>{{ p.ram_ideal }}</td>
-        <td class="small">
-          {{ p.w_cpu }} / {{ p.w_ram }} / {{ p.w_storage }} / {{ p.w_battery }}
-        </td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;"><strong>{{ p.label }}</strong></td>
+        <td class="small" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{% for m in members.get(p.key, []) %}{{ m.label }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ '{:,}'.format(p.cpu_floor).replace(',', '.') }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ '{:,}'.format(p.cpu_ideal).replace(',', '.') }}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ p.ram_min }}</td><td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ p.ram_ideal }}</td>
+        <td class="small" style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top;">{{ p.w_cpu }} / {{ p.w_ram }} / {{ p.w_storage }} / {{ p.w_battery }}</td>
       </tr>
       {% endfor %}
     </table>
-    <p class="small muted">
-      Catatan: GPU tidak masuk perhitungan skor (kebijakan
-      <em>frugal computing</em> — agar peran klerikal tidak terkena penalti yang
-      tidak relevan), namun tetap menjadi standar pengadaan untuk peran kreatif.
-    </p>
+    <p class="small muted">Catatan: GPU tidak masuk perhitungan skor (kebijakan <em>frugal computing</em> —
+    agar peran klerikal tidak terkena penalti yang tidak relevan), namun tetap menjadi standar pengadaan
+    untuk peran kreatif.</p>
 
-    <h3>2.4. Dasar standar (sumber)</h3>
-    <p class="small">
-      Ambang kebutuhan &amp; aturan di atas mengacu pada pedoman arsitektur
-      vendor &amp; standar industri berikut:
-    </p>
+    <h3>C.4. Dasar standar (sumber)</h3>
+    <p class="small">Referensi yang tercantum dalam dokumentasi penilaian sebelumnya. Ambang, bobot, dan masa pakai merupakan parameter internal sistem, bukan ketentuan wajib dari vendor atau standar akuntansi. Kesesuaian rujukan dengan parameter internal belum diverifikasi dalam revisi template ini.</p>
     <ol class="refs small">
-      <li>
-        Microsoft Support —
-        <em>“Choose between the 64-bit or 32-bit version of Office”</em>: dasar
-        kebutuhan RAM 16&nbsp;GB untuk pengolahan dataset besar (mencegah
-        <em>out-of-memory</em> &amp; <em>disk paging</em>).
-      </li>
-      <li>
-        CapCut PC — <em>Desktop System Requirements</em>: dasar ambang RAM/CPU
-        profil Kreatif (<em>rendering</em>/playback resolusi tinggi).
-      </li>
-      <li>
-        Microsoft — <em>Windows 11 Enterprise System Requirements</em>: dasar
-        lantai RAM 8&nbsp;GB untuk produktivitas multi-tugas korporasi
-        (4&nbsp;GB hanya cukup untuk <em>boot</em>).
-      </li>
-      <li>
-        ManageEngine / Nexthink Endpoint Analytics —
-        <em>Digital Employee Experience (DEX) &amp; thermal throttling</em>:
-        dasar ambang beban 60% (di atas itu <em>thermal headroom</em> terkuras,
-        CPU kehilangan <em>turbo</em> → lag).
-      </li>
-      <li>
-        IRS <em>Publication 946</em> (Table B-1, MACRS 5-year property for
-        Information Systems): dasar masa pakai (EOL) 5 tahun untuk aset sistem
-        informasi.
-      </li>
+      <li>Microsoft Support — <em>“Choose between the 64-bit or 32-bit version of Office”</em>.</li>
+      <li>CapCut PC — <em>Desktop System Requirements</em>.</li>
+      <li>Microsoft — <em>Windows 11 Enterprise System Requirements</em>.</li>
+      <li>ManageEngine / Nexthink Endpoint Analytics — <em>Digital Employee Experience (DEX) &amp; thermal throttling</em>.</li>
+      <li>IRS <em>Publication 946</em> (Table B-1, MACRS 5-year property for Information Systems). Referensi perpajakan AS, bukan ketentuan masa pakai aset di Indonesia.</li>
     </ol>
-
-    <!-- ====== 3. RINGKASAN ARMADA ====== -->
-    <h2>3. Ringkasan Armada</h2>
-    <table class="kpi">
-      <tr>
-        <th>Total laptop</th>
-        <th>Layak</th>
-        <th>Upgrade</th>
-        <th>Ganti</th>
-        {% if report.summary.unscored %}<th>Belum dinilai</th>{% endif %}
-        <th>Skor rata-rata</th>
-      </tr>
-      <tr>
-        <td class="big">{{ report.summary.total }}</td>
-        <td>
-          <span class="big" style="color: #047857"
-            >{{ report.summary.per_status.eligible }}</span
-          ><br /><span class="small muted"
-            >{{ report.summary.pct.eligible }}%</span
-          >
-        </td>
-        <td>
-          <span class="big" style="color: #b45309"
-            >{{ report.summary.per_status.upgrade }}</span
-          ><br /><span class="small muted"
-            >{{ report.summary.pct.upgrade }}%</span
-          >
-        </td>
-        <td>
-          <span class="big" style="color: #b91c1c"
-            >{{ report.summary.per_status.replace }}</span
-          ><br /><span class="small muted"
-            >{{ report.summary.pct.replace }}%</span
-          >
-        </td>
-        {% if report.summary.unscored %}
-        <td>
-          <span class="big" style="color: #64748b"
-            >{{ report.summary.unscored }}</span
-          ><br /><span class="small muted"
-            >{{ report.summary.pct_unscored }}%</span
-          >
-        </td>
-        {% endif %}
-        <td class="big">
-          {{ report.summary.avg_score if report.summary.avg_score is not none
-          else '—' }}
-        </td>
-      </tr>
-    </table>
-    {% if report.summary.unscored %}
-    <p class="small muted">
-      {{ report.summary.unscored }} perangkat belum dinilai karena kategori
-      kebutuhan kerjanya belum ditentukan. Lengkapi kategori di admin agar
-      perangkat ikut dinilai.
-    </p>
-    {% endif %}
-
-    <!-- ====== 4. RINCIAN PER KELOMPOK ====== -->
-    <h2>4. Rincian per Kelompok Kerja</h2>
-    <table>
-      <tr>
-        <th>Kelompok</th>
-        <th>Unit</th>
-        <th>Layak</th>
-        <th>Upgrade</th>
-        <th>Ganti</th>
-        <th>Skor rata²</th>
-        <th>RAM &lt; min</th>
-        <th>CPU &lt; min</th>
-      </tr>
-      {% for g in report.per_group %}
-      <tr>
-        <td>{{ g.label }}</td>
-        <td>{{ g.count }}</td>
-        <td>{{ g.eligible }}</td>
-        <td>{{ g.upgrade }}</td>
-        <td>{{ g.replace }}</td>
-        <td>{{ g.avg_score if g.avg_score is not none else '—' }}</td>
-        <td>{{ g.ram_low or '' }}</td>
-        <td>{{ g.cpu_low or '' }}</td>
-      </tr>
-      {% endfor %} {% if not report.per_group %}
-      <tr>
-        <td colspan="8" class="muted">Belum ada data.</td>
-      </tr>
-      {% endif %}
-    </table>
-
-    <!-- ====== 5. DAFTAR PRIORITAS TINDAKAN ====== -->
-    <h2>5. Daftar Karyawan Prioritas (Upgrade / Ganti)</h2>
-    <p class="small muted">
-      Diurut dari yang paling mendesak (Ganti dulu, lalu skor terendah).
-    </p>
-    <table>
-      <tr>
-        <th>No</th>
-        <th>Pemegang</th>
-        <th>Kelompok</th>
-        <th>Laptop</th>
-        <th>Skor</th>
-        <th>Vonis</th>
-        <th>Alasan / tindakan</th>
-      </tr>
-      {% for p in report.priority %}
-      <tr>
-        <td>{{ loop.index }}</td>
-        <td>{{ p.holder }}</td>
-        <td>{{ p.group }}</td>
-        <td>
-          {{ p.laptop }}<br /><span class="small muted">{{ p.serial }}</span>
-        </td>
-        <td>{{ p.score if p.score is not none else '—' }}</td>
-        <td>{{ vonis(p.status) }}</td>
-        <td class="small">
-          {% for r in p.reasons %}• {{ r }}<br />{% endfor %}
-        </td>
-      </tr>
-      {% endfor %} {% if not report.priority %}
-      <tr>
-        <td colspan="7" class="muted">
-          Tidak ada laptop berstatus Upgrade/Ganti — seluruh armada Layak.
-        </td>
-      </tr>
-      {% endif %}
-    </table>
-
-    <!-- ====== 6. RENCANA PENGADAAN & EOL ====== -->
-    <h2>6. Rencana Pengadaan &amp; Masa Pakai (EOL)</h2>
-    <p class="small muted">
-      Estimasi tahun pensiun = tahun beli + {{ s.base_lifespan_years|int }}.
-      Tahun ini: {{ current_year }}.
-    </p>
-    <table>
-      <tr>
-        <th>Tahun pensiun (EOL)</th>
-        <th>Jumlah unit</th>
-        <th>Keterangan</th>
-      </tr>
-      {% for year, n in report.eol_by_year %}
-      <tr>
-        <td>{{ year }}</td>
-        <td>{{ n }}</td>
-        <td>
-          {% if year <= current_year %}<span
-            style="color: #b91c1c; font-weight: 600"
-            >Sudah lewat — prioritas ganti</span
-          >{% elif year == current_year + 1 %}<span style="color: #b45309"
-            >Mendekati — siapkan anggaran</span
-          >{% else %}Masih dalam masa pakai{% endif %}
-        </td>
-      </tr>
-      {% endfor %} {% if not report.eol_by_year %}
-      <tr>
-        <td colspan="3" class="muted">Belum ada data tahun beli.</td>
-      </tr>
-      {% endif %} {% if report.no_eol %}
-      <tr>
-        <td class="muted">Tanpa data</td>
-        <td>{{ report.no_eol }}</td>
-        <td class="muted">
-          Tahun beli belum diisi / laptop pribadi (EOL tak dihitung)
-        </td>
-      </tr>
-      {% endif %}
-    </table>
-
-    <!-- ====== LAMPIRAN A ====== -->
-    <h2>Lampiran A — Data Seluruh Karyawan &amp; Laptop Terdata</h2>
-    <p class="small muted">
-      {{ employees|length }} karyawan terdata (satu baris = karyawan + laptop
-      terbarunya).
-    </p>
-    <table>
-      <tr>
-        <th>No</th>
-        <th>Nama</th>
-        <th>Perusahaan</th>
-        <th>Status</th>
-        <th>Kelompok</th>
-        <th>Laptop</th>
-        <th>RAM</th>
-        <th>Skor</th>
-        <th>Vonis</th>
-        <th>Beli</th>
-        <th>EOL</th>
-      </tr>
-      {% for e in employees %}
-      <tr>
-        <td>{{ loop.index }}</td>
-        <td>{{ e.emp_full_name or e.holder_name or '-' }}</td>
-        <td>{{ e.emp_company or e.holder_company or '-' }}</td>
-        <td class="small">
-          {{ emp_status_label.get(e.emp_status, e.emp_status or '-') }}
-        </td>
-        <td class="small">{{ group_label(e) }}</td>
-        <td class="small">
-          {{ (e.device_brand or '-') ~ ' ' ~ (e.device_model or '') }}<br /><span
-            class="muted"
-            >{{ e.serial_number or e.device_serial or '-' }}</span
-          >
-        </td>
-        <td>{{ e.ram_gb or '—' }}</td>
-        <td>{{ e.score_total if e.score_total is not none else '—' }}</td>
-        <td>{{ vonis(e.status) }}</td>
-        <td>{{ e.purchase_year or '—' }}</td>
-        <td>{{ e.eol_year or '—' }}</td>
-      </tr>
-      {% endfor %} {% if not employees %}
-      <tr>
-        <td colspan="11" class="muted">Belum ada karyawan terdata.</td>
-      </tr>
-      {% endif %}
-    </table>
-
-    <!-- ====== LAMPIRAN B ====== -->
-    <h2>Lampiran B — Cakupan Pendataan (Belum Terdata)</h2>
-    {% if coverage %}
-    <table>
-      <tr>
-        <th>Target jumlah karyawan</th>
-        <th>Sudah terdata</th>
-        <th>Belum terdata</th>
-        <th>Cakupan</th>
-      </tr>
-      <tr>
-        <td>{{ coverage.target }}</td>
-        <td>{{ coverage.terdata }}</td>
-        <td><strong style="color: #b91c1c">{{ coverage.belum }}</strong></td>
-        <td>{{ ((coverage.terdata / coverage.target) * 100)|round|int }}%</td>
-      </tr>
-    </table>
-    <p class="small muted">
-      Sistem hanya menyimpan karyawan yang sudah menjalankan pendata, sehingga
-      <strong>nama karyawan yang belum terdata belum dapat ditampilkan</strong>.
-      Untuk memunculkan daftar namanya, perlu diimpor daftar (roster) karyawan
-      resmi ke sistem.
-    </p>
-    {% else %}
-    <p class="small muted">
-      Masukkan <strong>target jumlah karyawan</strong> di kotak atas lalu klik
-      “Terapkan” untuk menghitung berapa karyawan yang
-      <strong>belum mengisi pendataan</strong>. Catatan: nama karyawan yang
-      belum terdata belum dapat ditampilkan karena sistem belum memuat daftar
-      (roster) karyawan resmi — baru memuat yang sudah menjalankan pendata.
-    </p>
-    {% endif %}
-
-    <p
-      class="small muted"
-      style="margin-top: 24px; border-top: 1px solid #cbd5e1; padding-top: 8px"
-    >
-      — Laporan ini dihasilkan otomatis oleh sistem
-      <em>online-device-inventory</em> berdasarkan data submission terbaru per
-      laptop. —
-    </p>
-  </div>
-</div>
-
+    <p class="small muted" style="margin-top:24px;border-top:1px solid #cbd5e1;padding-top:8px">Inventaris IT · M Group · Dihasilkan dari data yang tersedia pada sistem.</p>
+  </article>
+</main>
 <script>
   function selectLaporan() {
-    var el = document.getElementById("laporan");
-    var range = document.createRange();
-    range.selectNodeContents(el);
-    var sel = window.getSelection();
+    const report = document.getElementById('laporan');
+    const sel = window.getSelection();
+    if (!report || !sel) return;
+    const range = document.createRange();
+    range.selectNodeContents(report);
     sel.removeAllRanges();
     sel.addRange(range);
+    document.getElementById('copy-help').textContent = 'Isi laporan dipilih. Tekan Ctrl+C (Windows/Linux) atau Command+C (macOS), lalu tempel ke Word.';
   }
 </script>
 {% endblock %}

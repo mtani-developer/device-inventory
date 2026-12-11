@@ -1,11 +1,13 @@
-# routes_admin.py — blueprint admin (dashboard 3 tab, dua detail, export PDF+XLSX).
+# routes_admin.py — blueprint admin (dashboard 3 tab: Inventaris/Karyawan/Analisis IT, dua detail, export PDF+XLSX).
 #
-#   GET  /admin                       -> dashboard: 3 tab (Laptop/Karyawan/Pengadaan)
+#   GET  /admin                       -> dashboard: ?view=laptop (Inventaris, default)|karyawan|analysis
 #   GET  /admin/laptop/<device_id>    -> detail + riwayat 1 laptop
 #   GET  /admin/device/<id>           -> redirect 302 ke /admin/laptop/<id> (back-compat)
 #   GET  /admin/karyawan/<employee_id>-> detail + riwayat 1 karyawan
 #   GET  /admin/laptop/<id>/export.pdf    -> PDF laporan 1 laptop
 #   GET  /admin/karyawan/<id>/export.pdf  -> PDF laporan 1 karyawan
+#   GET  /admin/export-simple.xlsx[?company=X] -> daftar aset polos (tanpa skoring), filter perusahaan
+#   GET  /admin/export-list.xlsx[?filter] -> Daftar Inventaris (1 sheet, ikut filter aktif)
 #   GET  /admin/export.xlsx           -> export 4 sheet (Master·Perhitungan·Ringkasan·Per Karyawan)
 #   GET/POST /admin/login             -> login 1 password bersama (ADMIN_PASSWORD)
 #   GET  /admin/logout                -> keluar
@@ -15,6 +17,7 @@
 import hmac
 import io
 import json
+import re
 import threading
 import time
 from datetime import datetime
@@ -138,37 +141,132 @@ def logout():
 # ---------------------------------------------------------------------------
 # Dashboard + list
 # ---------------------------------------------------------------------------
-@admin_bp.route("/")
-@login_required
-def dashboard():
-    rows = db.latest_per_device()
-    current_year = datetime.now().year
+# Tab dashboard: Inventaris (view=laptop, default) · Karyawan · Analisis IT.
+# `pengadaan` dipertahankan sebagai alias lama -> bagian Pengadaan di Analisis IT.
+DASH_VIEWS = ("laptop", "karyawan", "analysis")
+INVENTORY_PER_PAGE = 50
+_OWNERSHIP_ALIAS = {"rent": "rental"}  # nilai lama -> nilai baku di labels.OWNERSHIP
+
+# Sortir tabel Inventaris (hanya data aset, tanpa skor).
+_INVENTORY_SORTS = {
+    "last_seen": lambda r: r.get("submitted_at") or "",
+    "asset_no": lambda r: (r.get("asset_no") or r.get("device_asset_no") or "").lower(),
+    "device": lambda r: ((r.get("device_brand") or "") + " " + (r.get("device_model") or "")).strip().lower(),
+    "company": lambda r: (r.get("asset_company") or "").lower(),
+    "location": lambda r: (r.get("asset_location") or "").lower(),
+    "asset_status": lambda r: r.get("asset_status") or "",
+    "holder": lambda r: (r.get("holder_name") or "").lower(),
+}
+# Sortir tabel skor kelayakan (Analisis IT).
+_ANALYSIS_SORTS = {
+    "score": lambda r: r.get("score_total") if r.get("score_total") is not None else -1,
+    "status": lambda r: _STATUS_RANK.get(r.get("status"), -1),
+    "holder": lambda r: (r.get("holder_name") or "").lower(),
+    "group": lambda r: r.get("work_group") or "",
+    "last_seen": lambda r: r.get("submitted_at") or "",
+}
+
+
+def _norm_ownership(v):
+    return _OWNERSHIP_ALIAS.get(v, v)
+
+
+def _inventory_filters(args):
+    """Ambil parameter filter inventaris dari query string (tanpa halaman/sortir)."""
+    keys = ("q", "company", "device_type", "location", "asset_status", "ownership")
+    return {k: (args.get(k) or "").strip() for k in keys}
+
+
+def _filter_inventory(rows, f):
+    """Filter server-side daftar aset. `asset_status` (operasional) dan
+    `laptop_status` (kepemilikan) ditangani terpisah dari `status` (kelayakan);
+    `asset_company` (pemilik aset) terpisah dari `holder_company` (pengguna)."""
+    q = f["q"].lower()
+    out = []
+    for r in rows:
+        if f["company"] and (r.get("asset_company") or "").strip().lower() != f["company"].lower():
+            continue
+        if f["device_type"] and (r.get("device_type") or "") != f["device_type"]:
+            continue
+        if f["location"] and (r.get("asset_location") or "").strip().lower() != f["location"].lower():
+            continue
+        if f["asset_status"] and (r.get("asset_status") or "") != f["asset_status"]:
+            continue
+        if f["ownership"] and _norm_ownership(r.get("laptop_status") or "") != f["ownership"]:
+            continue
+        if q:
+            hay = " ".join(str(r.get(k) or "") for k in (
+                "asset_no", "device_asset_no", "serial_number", "device_serial",
+                "device_brand", "device_model", "asset_company", "asset_location",
+                "holder_name", "cpu_model", "hostname"))
+            if q not in hay.lower():
+                continue
+        out.append(r)
+    return out
+
+
+def _sort_rows(rows, sorts, sort, direction, default):
+    if sort not in sorts:
+        sort = default
+    rows.sort(key=sorts[sort], reverse=(direction != "asc"))
+    return sort
+
+
+def inventory_rows(args):
+    """Baris tabel Inventaris (+ ekspor daftar): 1 aset = submission terbaru,
+    sudah terfilter & tersortir. Dipakai bersama oleh dashboard dan
+    export_list_xlsx agar hasilnya selalu identik."""
+    f = _inventory_filters(args)
+    rows = _filter_inventory(db.latest_per_device(), f)
+    direction = "asc" if args.get("dir") == "asc" else "desc"
+    sort = _sort_rows(rows, _INVENTORY_SORTS, args.get("sort", ""), direction, "last_seen")
+    return rows, f, sort, direction
+
+
+def _asset_summary(rows):
+    """Ringkasan kartu Inventaris: dari SELURUH aset berdasarkan asset_status."""
+    s = {"total": len(rows), "in_use": 0, "available": 0, "repair": 0}
+    for r in rows:
+        st = r.get("asset_status")
+        if st in ("in_use", "available", "repair"):
+            s[st] += 1
+    return s
+
+
+def _inventory_options(rows):
+    """Opsi dropdown filter dari data aset yang ada (distinct, urut abjad)."""
+    def distinct(key):
+        seen = {}
+        for r in rows:
+            v = (r.get(key) or "").strip()
+            if v:
+                seen.setdefault(v.lower(), v)
+        return sorted(seen.values(), key=str.lower)
+    present_types = {r.get("device_type") for r in rows}
+    return {
+        "companies": distinct("asset_company"),
+        "locations": distinct("asset_location"),
+        "device_types": [(k, v) for k, v in labels.DEVICE_TYPE.items() if k in present_types],
+    }
+
+
+def _analysis_context(rows, current_year):
+    """Semua data Analisis IT. Mengisi insight/saran per baris (tidak untuk Inventaris)."""
     for r in rows:
         r["_reasons"] = _parse_reasons(r.get("status_reasons"))
         r["_insight"] = build_insights(r, current_year=current_year)
         r["_suggest"] = suggest_placement(r, current_year=current_year)
 
-    # Ringkasan.
-    summary = {
-        "total": len(rows),
-        "per_status": {"eligible": 0, "upgrade": 0, "replace": 0},
-        "unscored": 0,  # belum punya kategori kerja -> belum dinilai
-        "per_group": {},
-        "per_company": {},
-    }
-    # Agregat insight: masalah paling umum di seluruh armada laptop.
+    summary = {"total": len(rows), "eligible": 0, "upgrade": 0, "replace": 0,
+               "unscored": 0, "per_group": {}}
     attention = {"need_action": 0, "ram_kurang": 0, "belum_ssd": 0, "baterai_lemah": 0}
+    win11 = {"ready": 0, "not_ready": 0, "unknown": 0}
+    disk = {"good": 0, "fair": 0, "poor": 0, "unknown": 0}
     for r in rows:
         st = r.get("status")
-        if st in summary["per_status"]:
-            summary["per_status"][st] += 1
-        else:
-            summary["unscored"] += 1
+        summary[st if st in ("eligible", "upgrade", "replace") else "unscored"] += 1
         grp = r.get("work_group") or "-"
         summary["per_group"][grp] = summary["per_group"].get(grp, 0) + 1
-        comp = r.get("asset_company") or r.get("holder_company") or "-"
-        summary["per_company"][comp] = summary["per_company"].get(comp, 0) + 1
-        # Hitung masalah umum dari komponen insight.
         if st in ("upgrade", "replace"):
             attention["need_action"] += 1
         for c in r["_insight"]["components"]:
@@ -180,56 +278,82 @@ def dashboard():
                 attention["belum_ssd"] += 1
             elif c["label"] == "Baterai":
                 attention["baterai_lemah"] += 1
+        os_l = (r.get("os_name") or "").lower()
+        r["_win11"] = ("ready" if ("windows" in os_l and "11" in os_l) or r.get("win11_ready") in (1, "1")
+                       else "not_ready" if r.get("win11_ready") in (0, "0") else "unknown")
+        win11[r["_win11"]] += 1
+        dh = _num_or_none(r.get("disk_health_pct"))
+        disk["unknown" if dh is None else "poor" if dh < 50 else "fair" if dh < 70 else "good"] += 1
+    return {"summary": summary, "attention": attention, "win11": win11, "disk": disk,
+            "pengadaan": _build_pengadaan(rows, current_year)}
 
-    # — TAB Pengadaan: agregat keputusan (dihitung dari semua baris armada) —
-    pengadaan = _build_pengadaan(rows, current_year)
 
-    # Cari (hanya memengaruhi tabel Laptop).
-    q = (request.args.get("q") or "").strip().lower()
-    if q:
-        def match(r):
-            hay = " ".join(str(r.get(k) or "") for k in (
-                "holder_name", "serial_number", "device_serial", "device_brand",
-                "device_model", "work_group", "holder_company", "asset_no",
-                "asset_company", "asset_location", "device_type"))
-            return q in hay.lower()
-        rows = [r for r in rows if match(r)]
+_ELIGIBILITY_FILTERS = ("eligible", "upgrade", "replace", "unscored")
 
-    # Sortir.
-    sort = request.args.get("sort", "last_seen")
-    direction = request.args.get("dir", "desc")
-    keyfuncs = {
-        "name": lambda r: (r.get("holder_name") or "").lower(),
-        "serial": lambda r: (r.get("serial_number") or r.get("device_serial") or "").lower(),
-        "brand": lambda r: (r.get("device_brand") or "").lower(),
-        "status": lambda r: _STATUS_RANK.get(r.get("status"), -1),
-        "score": lambda r: r.get("score_total") if r.get("score_total") is not None else -1,
-        "group": lambda r: r.get("work_group") or "",
-        "last_seen": lambda r: r.get("submitted_at") or "",
-    }
-    keyf = keyfuncs.get(sort, keyfuncs["last_seen"])
-    rows.sort(key=keyf, reverse=(direction == "desc"))
 
-    # — TAB Karyawan: satu baris per karyawan = submission terbaru miliknya —
-    employees = []
-    try:
-        employees = db.latest_per_employee()
-    except AttributeError:
-        # db.latest_per_employee belum tersedia (migrasi belum jalan) — tab kosong.
-        employees = []
-
-    # Tab aktif (?view=laptop|karyawan|pengadaan).
+@admin_bp.route("/")
+@login_required
+def dashboard():
     view = request.args.get("view", "laptop")
-    if view not in ("laptop", "karyawan", "pengadaan"):
+    if view == "pengadaan":  # alias lama
+        return redirect(url_for("admin.dashboard", view="analysis") + "#pengadaan")
+    if view not in DASH_VIEWS:
         view = "laptop"
 
-    return render_template("admin/dashboard.html", rows=rows, summary=summary,
-                           attention=attention, pengadaan=pengadaan,
-                           employees=employees, view=view, current_year=current_year,
-                           q=request.args.get("q", ""), sort=sort, dir=direction,
-                           wg_label=wg_labels(), group_label=group_label,
-                           status_label=STATUS_LABEL,
-                           groups=scoring_config.all_groups(active_only=True))
+    current_year = datetime.now().year
+    ctx = {"view": view, "current_year": current_year, "wg_label": wg_labels(),
+           "group_label": group_label, "status_label": STATUS_LABEL,
+           "groups": scoring_config.all_groups(active_only=True),
+           "q": request.args.get("q", "").strip(),
+           "sort": request.args.get("sort", ""), "dir": "asc" if request.args.get("dir") == "asc" else "desc"}
+
+    all_rows = db.latest_per_device()
+    # Kartu ringkasan Inventaris selalu dari seluruh aset (bukan hasil filter).
+    ctx["asset_summary"] = _asset_summary(all_rows)
+
+    if view == "laptop":
+        rows, filters, sort, direction = inventory_rows(request.args)
+        total_filtered = len(rows)
+        pages = max(1, -(-total_filtered // INVENTORY_PER_PAGE))
+        try:
+            page = min(max(1, int(request.args.get("page", 1))), pages)
+        except ValueError:
+            page = 1
+        start = (page - 1) * INVENTORY_PER_PAGE
+        ctx.update(rows=rows[start:start + INVENTORY_PER_PAGE], filters=filters,
+                   sort=sort, dir=direction, total_filtered=total_filtered,
+                   page=page, pages=pages, options=_inventory_options(all_rows),
+                   filtered=any(filters.values()))
+        # Parameter query tanpa `page` untuk tautan paginasi / ekspor.
+        ctx["query_args"] = {k: v for k, v in filters.items() if v}
+        ctx["query_args"].update(sort=sort, dir=direction)
+    elif view == "karyawan":
+        try:
+            employees = db.latest_per_employee()
+        except AttributeError:
+            employees = []  # migrasi belum jalan — tab kosong
+        q = ctx["q"].lower()
+        if q:
+            employees = [e for e in employees if q in " ".join(str(e.get(k) or "") for k in (
+                "emp_full_name", "emp_company", "emp_current_position", "device_brand",
+                "device_model", "device_serial")).lower()]
+        ctx["employees"] = employees
+    else:  # analysis
+        a = _analysis_context(all_rows, current_year)
+        elig = request.args.get("eligibility", "")
+        if elig not in _ELIGIBILITY_FILTERS:
+            elig = ""
+        rows = all_rows
+        if elig:
+            rows = [r for r in rows if (r.get("status") or "unscored") == elig]
+        q = ctx["q"].lower()
+        if q:
+            rows = [r for r in rows if q in " ".join(str(r.get(k) or "") for k in (
+                "holder_name", "serial_number", "device_serial", "device_brand",
+                "device_model", "asset_no", "work_group")).lower()]
+        sort = _sort_rows(rows, _ANALYSIS_SORTS, ctx["sort"], ctx["dir"], "score")
+        ctx.update(a, rows=rows, sort=sort, eligibility=elig)
+    return render_template("admin/dashboard.html", **ctx)
 
 
 def _months_since(ts):
@@ -823,7 +947,7 @@ def recalc_all():
         db.update_submission(s["id"], _rescore_fields(s))
         n += 1
     flash(f"Skor {n} submission diperbarui sesuai parameter terbaru.", "ok")
-    return redirect(url_for("admin.dashboard"))
+    return redirect(url_for("admin.dashboard", view="analysis"))
 
 
 # ---------------------------------------------------------------------------
@@ -953,6 +1077,56 @@ def employee_export_pdf(employee_id):
     fname = f"karyawan-{_ascii_filename(nama, 'karyawan')}.pdf"
     return Response(pdf_bytes, mimetype="application/pdf",
                     headers={"Content-Disposition": f"attachment; filename={fname}"})
+
+
+def _row_company(r):
+    """Perusahaan efektif sebuah baris (sama dengan agregat dashboard)."""
+    return (r.get("asset_company") or r.get("holder_company") or "").strip()
+
+
+@admin_bp.route("/export-simple.xlsx")
+@login_required
+def export_simple_xlsx():
+    """Export XLSX polos: daftar aset apa adanya, TANPA skoring. Opsional ?company=
+    untuk membatasi ke satu perusahaan (cocok persis, tak peduli huruf besar/kecil)."""
+    import xlsx_export
+
+    rows = db.latest_per_device()
+    company = (request.args.get("company") or "").strip()
+    if company:
+        rows = [r for r in rows if _row_company(r).lower() == company.lower()]
+    wb = xlsx_export.build_plain_workbook(rows, wg_labels=wg_labels())
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", company).strip("-").lower() if company else "semua"
+    fname = f"daftar-aset-{slug}-{datetime.now().strftime('%Y%m%d')}.xlsx"
+    return Response(
+        buf.getvalue(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={fname}"},
+    )
+
+
+@admin_bp.route("/export-list.xlsx")
+@login_required
+def export_list_xlsx():
+    """Ekspor Daftar Inventaris: query & filter sama persis dengan tabel Inventaris
+    (tanpa batas halaman), 1 baris per aset, tanpa skor/riwayat."""
+    import xlsx_export
+
+    rows, filters, _sort, _dir = inventory_rows(request.args)
+    wb = xlsx_export.build_inventory_list_workbook(rows)
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    fname = f"daftar-inventaris-{datetime.now().strftime('%Y%m%d')}.xlsx"
+    return Response(
+        buf.getvalue(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={fname}"},
+    )
 
 
 @admin_bp.route("/export.xlsx")

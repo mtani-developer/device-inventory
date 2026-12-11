@@ -29,7 +29,7 @@ penggantian', 'rose') } %} {% set item = statuses.get(status, ('Belum dinilai',
 'slate')) %} {{ pill(label or item[0], item[1]) }} {% endmacro %} {#
 ================= STATUS ASET ================= #} {% macro
 asset_status_badge(status, label=none) %} {% set statuses = { 'available':
-('Tersedia', 'emerald'), 'used': ('Digunakan', 'indigo'), 'repair': ('Dalam
+('Tersedia', 'emerald'), 'in_use': ('Digunakan', 'indigo'), 'used': ('Digunakan', 'indigo'), 'repair': ('Dalam
 perbaikan', 'amber'), 'inactive': ('Tidak aktif', 'slate'), 'disposed':
 ('Dihapuskan', 'slate'), 'lost': ('Hilang', 'rose') } %} {% set item =
 statuses.get(status, ('Belum ditentukan', 'slate')) %} {{ pill(label or item[0],
@@ -41,7 +41,7 @@ item[1]) }} {% endmacro %} {# ================= KONDISI FISIK =================
 ================= KEPEMILIKAN ================= #} {% macro
 ownership_badge(ownership, label=none) %} {% set ownerships = {
 'office_inventory': ('Milik perusahaan', 'slate'), 'personal': ('Milik pribadi',
-'slate'), 'rent': ('Sewa', 'slate') } %} {% set item = ownerships.get(ownership,
+'slate'), 'rental': ('Sewa', 'slate'), 'rent': ('Sewa', 'slate') } %} {% set item = ownerships.get(ownership,
 ('Belum ditentukan', 'slate')) %} {{ pill(label or item[0], item[1]) }} {%
 endmacro %} {# ================= PENANDA WAJIB ================= #} {% macro
 required_mark() %}

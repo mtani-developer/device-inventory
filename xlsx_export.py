@@ -407,3 +407,129 @@ def build_workbook(rows, groups, settings, employees, wg_labels, status_label=No
     _build_summary(wb, rows, wg_labels)
     _build_employees(wb, employees, wg_labels)
     return wb
+
+
+# ---------------------------------------------------------------------------
+# Export polos (tanpa skoring) — 1 sheet daftar aset, bisa difilter per perusahaan.
+# ---------------------------------------------------------------------------
+def _plain_columns(wg_labels):
+    """(judul, fungsi(row) -> nilai). Hanya data mentah: tanpa skor/status/rekomendasi."""
+    def txt(key):
+        return lambda r: r.get(key)
+
+    return [
+        ("Perusahaan Aset", txt("asset_company")),
+        ("Jenis Perangkat", lambda r: labels.label(labels.DEVICE_TYPE, r.get("device_type"), None)),
+        ("No. Aset", lambda r: r.get("asset_no") or r.get("device_asset_no")),
+        ("Nomor Seri", lambda r: r.get("serial_number") or r.get("device_serial")),
+        ("Merek", txt("device_brand")),
+        ("Model", txt("device_model")),
+        ("Kepemilikan", lambda r: labels.label(labels.OWNERSHIP, r.get("laptop_status"), None)),
+        ("Status Aset", lambda r: labels.label(labels.ASSET_STATUS, r.get("asset_status"), None)),
+        ("Lokasi Aset", txt("asset_location")),
+        ("Nama Pengguna", txt("holder_name")),
+        ("Jabatan", txt("holder_position")),
+        ("Perusahaan Pengguna", txt("holder_company")),
+        ("Lokasi/Cabang Pengguna", txt("holder_location")),
+        ("Kategori Kerja", lambda r: _group_label(r, wg_labels)),
+        ("CPU", txt("cpu_model")),
+        ("RAM (GB)", lambda r: _num(r.get("ram_gb"))),
+        ("Penyimpanan", _storage_text),
+        ("GPU", txt("gpu")),
+        ("Sistem Operasi", txt("os_name")),
+        ("Kesehatan Baterai (%)", _battery_health),
+        ("Kondisi Fisik", lambda r: labels.label(labels.CONDITION, r.get("physical_condition"), None)),
+        ("Kelengkapan", txt("accessories")),
+        ("Tahun Pembelian", lambda r: _num(r.get("purchase_year"))),
+        ("Keluhan / Kerusakan", txt("issues")),
+        ("Terakhir Diperbarui", lambda r: r.get("submitted_at")),
+    ]
+
+
+def build_plain_workbook(rows, wg_labels, title="Daftar Aset"):
+    """Workbook 1 sheet berisi daftar aset apa adanya (tanpa skor/status kelayakan)."""
+    cols = _plain_columns(wg_labels)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = title[:31]
+    for ci, (head, _fn) in enumerate(cols, start=1):
+        c = ws.cell(row=1, column=ci, value=head)
+        c.font, c.fill = _HEADER_FONT, _HEADER_FILL
+        c.alignment = Alignment(vertical="center", wrap_text=True)
+    for ri, row in enumerate(rows, start=2):
+        for ci, (_head, fn) in enumerate(cols, start=1):
+            v = fn(row)
+            ws.cell(row=ri, column=ci,
+                    value=v if isinstance(v, (int, float)) else _sanitize(v))
+    for ci, (head, _fn) in enumerate(cols, start=1):
+        width = max([len(head)] + [len(str(ws.cell(row=r, column=ci).value or ""))
+                                   for r in range(2, min(ws.max_row, 200) + 1)])
+        ws.column_dimensions[get_column_letter(ci)].width = min(max(width + 2, 10), 40)
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+    return wb
+
+
+# ---------------------------------------------------------------------------
+# Daftar Inventaris — 1 sheet, 1 baris per aset, tanpa skor/riwayat
+# ---------------------------------------------------------------------------
+_OWNERSHIP_ALIAS = {"rent": "rental"}  # nilai lama -> nilai baku labels.OWNERSHIP
+
+
+def _inventory_list_columns():
+    """(judul, fungsi(row) -> nilai, lebar kolom). Label dari `labels`, bukan enum mentah."""
+    def txt(key):
+        return lambda r: r.get(key)
+
+    def own(r):
+        v = r.get("laptop_status")
+        return labels.label(labels.OWNERSHIP, _OWNERSHIP_ALIAS.get(v, v), None)
+
+    return [
+        ("Nomor Aset", lambda r: r.get("asset_no") or r.get("device_asset_no"), 16),
+        ("Jenis Perangkat", lambda r: labels.label(labels.DEVICE_TYPE, r.get("device_type"), None), 16),
+        ("Merek", txt("device_brand"), 14),
+        ("Model", txt("device_model"), 22),
+        ("Serial Number", lambda r: r.get("serial_number") or r.get("device_serial"), 22),
+        ("Kepemilikan", own, 16),
+        ("Perusahaan Pemilik", txt("asset_company"), 22),
+        ("Lokasi Aset", txt("asset_location"), 20),
+        ("Status Aset", lambda r: labels.label(labels.ASSET_STATUS, r.get("asset_status"), None), 16),
+        ("Kondisi Fisik", lambda r: labels.label(labels.CONDITION, r.get("physical_condition"), None), 13),
+        ("Prosesor", txt("cpu_model"), 34),
+        ("RAM (GB)", lambda r: _num(r.get("ram_gb")), 10),
+        ("SSD (GB)", lambda r: _num(r.get("ssd_gb")), 10),
+        ("HDD (GB)", lambda r: _num(r.get("hdd_gb")), 10),
+        ("Sistem Operasi", txt("os_name"), 26),
+        ("Tahun Pembelian", lambda r: _num(r.get("purchase_year")), 16),
+        ("Kelengkapan", txt("accessories"), 28),
+        ("Nama Pengguna", txt("holder_name"), 22),
+        ("Keluhan/Keterangan", txt("issues"), 36),
+    ]
+
+
+def build_inventory_list_workbook(rows):
+    """Workbook 'Daftar Inventaris': 1 baris per aset (submission terbaru), kolom
+    "No" + 19 kolom data. Tanpa skor kelayakan dan tanpa riwayat submission."""
+    cols = _inventory_list_columns()
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Daftar Inventaris"
+    heads = ["No"] + [c[0] for c in cols]
+    for ci, head in enumerate(heads, start=1):
+        c = ws.cell(row=1, column=ci, value=head)
+        c.font, c.fill = _HEADER_FONT, _HEADER_FILL
+        c.alignment = Alignment(vertical="center", wrap_text=True)
+    for ri, row in enumerate(rows, start=2):
+        ws.cell(row=ri, column=1, value=ri - 1)
+        for ci, (_h, fn, _w) in enumerate(cols, start=2):
+            v = fn(row)
+            ws.cell(row=ri, column=ci,
+                    value=v if isinstance(v, (int, float)) else _sanitize(v))
+    ws.column_dimensions["A"].width = 6
+    for ci, (_h, _fn, width) in enumerate(cols, start=2):
+        ws.column_dimensions[get_column_letter(ci)].width = width
+    ws.row_dimensions[1].height = 22
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(heads))}{max(ws.max_row, 1)}"
+    return wb
