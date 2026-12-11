@@ -1,31 +1,45 @@
-{#
-  base.html — kerangka HTML bersama untuk SEMUA halaman.
+{# base.html — Template dasar seluruh halaman. Digunakan oleh halaman admin dan
+publik untuk menjaga konsistensi struktur HTML, styling, dan dependensi. Block
+yang tersedia: title : Judul halaman. head : Meta tag, font, dan styling
+tambahan. body_class : Class pada elemen body. content : Konten utama halaman.
+scripts : JavaScript tambahan. #}
 
-  Tujuan: hapus duplikasi <head> + Tailwind CDN yang dulu disalin di 10 file.
-  Halaman turunan cukup: {% extends "base.html" %} lalu isi block.
-
-  Block yang tersedia:
-    title       -> isi <title>
-    head        -> tag <head> ekstra (font, meta). Default: font system-ui.
-    body_class  -> class pada <body>. Default: latar slate + teks slate.
-    content     -> isi halaman (wajib).
-    scripts     -> <script> ekstra sebelum </body>.
-
-  Alpine.js (CDN, tanpa build) tersedia di semua halaman untuk interaktivitas
-  ringan (x-data, x-show, @click) tanpa perlu SPA. Lihat templates/components/.
-#}
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Inventaris Laptop — MTani{% endblock %}</title>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>
+      {% block title %}Pendataan Perangkat IT — M Group{% endblock %}
+    </title>
+
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
-    {% block head %}<style>body { font-family: system-ui, sans-serif; }</style>{% endblock %}
-</head>
-<body class="{% block body_class %}bg-slate-50 min-h-screen text-slate-800{% endblock %}">
-    {% block content %}{% endblock %}
-    {% block scripts %}{% endblock %}
-</body>
+
+    <!-- Alpine.js -->
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"
+    ></script>
+
+    <!-- Global styles -->
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+      }
+
+      [x-cloak] {
+        display: none !important;
+      }
+    </style>
+
+    {% block head %}{% endblock %}
+  </head>
+
+  <body
+    class="{% block body_class %}min-h-screen bg-slate-50 text-slate-800 antialiased{% endblock %}"
+  >
+    {% block content %}{% endblock %} {% block scripts %}{% endblock %}
+  </body>
 </html>

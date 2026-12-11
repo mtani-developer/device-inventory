@@ -11,9 +11,9 @@ After=network.target
 [Service]
 User=www-data
 Group=www-data
-WorkingDirectory=/var/www/laptop-inventory
-EnvironmentFile=/var/www/laptop-inventory/.env
-ExecStart=/var/www/laptop-inventory/venv/bin/gunicorn --workers 3 --bind 127.0.0.1:8080 app:app
+WorkingDirectory=/var/www/html/laptop-inventory
+EnvironmentFile=/var/www/html/laptop-inventory/.env
+ExecStart=/var/www/html/laptop-inventory/venv/bin/gunicorn --workers 3 --bind 127.0.0.1:8080 app:app
 Restart=always
 RestartSec=3
 

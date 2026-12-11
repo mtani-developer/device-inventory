@@ -18,7 +18,8 @@ from fpdf.enums import XPos, YPos
 
 # Label tampilan (selaras dengan routes_admin.py).
 _STATUS_LABEL = {"eligible": "Layak", "upgrade": "Upgrade", "replace": "Ganti"}
-_LAPTOP_STATUS_LABEL = {"office_inventory": "Inventaris Kantor", "personal": "Milik Pribadi"}
+_LAPTOP_STATUS_LABEL = {"office_inventory": "Inventaris Kantor", "personal": "Milik Pribadi",
+                        "rental": "Sewa"}
 _PHYSICAL_CONDITION_LABEL = {"good": "Baik", "fair": "Cukup", "poor": "Kurang"}
 _SOURCE_LABEL = {
     "windows_script": "Script Windows", "mac_script": "Script Mac",

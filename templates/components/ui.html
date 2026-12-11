@@ -1,25 +1,55 @@
-{#
-  components/ui.html — macro UI bersama (komponen Jinja).
+{# components/ui.html — Komponen UI bersama. Digunakan untuk menjaga konsistensi
+tampilan pada seluruh halaman Inventaris IT. Komponen: pill() : Badge generik.
+status_badge() : Penilaian kelayakan. asset_status_badge() : Status operasional
+aset. condition_badge() : Kondisi fisik aset. ownership_badge() : Kepemilikan
+aset. required_mark() : Penanda kolom wajib. required_help() : Keterangan kolom
+wajib. #} {# ================= BADGE GENERIK ================= #} {% macro
+pill(text, color='slate') %} {% set colors = { 'slate': 'bg-slate-100
+text-slate-600', 'gray': 'bg-gray-100 text-gray-600', 'emerald': 'bg-emerald-50
+text-emerald-700', 'green': 'bg-green-50 text-green-700', 'amber': 'bg-amber-50
+text-amber-700', 'rose': 'bg-rose-50 text-rose-700', 'red': 'bg-red-50
+text-red-700', 'indigo': 'bg-indigo-50 text-indigo-700', 'blue': 'bg-blue-50
+text-blue-700', 'sky': 'bg-sky-50 text-sky-700', 'violet': 'bg-violet-50
+text-violet-700', 'purple': 'bg-purple-50 text-purple-700', 'orange':
+'bg-orange-50 text-orange-700', 'yellow': 'bg-yellow-50 text-yellow-700',
+'teal': 'bg-teal-50 text-teal-700', 'cyan': 'bg-cyan-50 text-cyan-700' } %}
 
-  Cara pakai di template lain:
-    {% from "components/ui.html" import status_badge, pill %}
-    {{ status_badge('eligible', 'Layak') }}
-
-  Tambahkan macro baru di sini agar tidak menyalin markup di banyak file.
-  Catatan altitude: warna/ambang status mengikuti konvensi UI yang ada
-  (eligible=emerald, upgrade=amber, replace=rose).
-#}
-
-{# Pill warna-status kelayakan (Layak / Upgrade / Ganti / lainnya). #}
-{% macro status_badge(status, label) %}
-<span class="px-2 py-0.5 rounded-full text-xs font-semibold
-    {%- if status == 'eligible' %} bg-emerald-50 text-emerald-700
-    {%- elif status == 'upgrade' %} bg-amber-50 text-amber-700
-    {%- elif status == 'replace' %} bg-rose-50 text-rose-700
-    {%- else %} bg-slate-100 text-slate-500{% endif %}">{{ label }}</span>
-{% endmacro %}
-
-{# Pill generik: pill('Aktif', 'emerald'); warna = nama Tailwind (emerald/slate/...). #}
-{% macro pill(text, color='slate') %}
-<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-{{ color }}-50 text-{{ color }}-700">{{ text }}</span>
+<span
+  class="inline-flex items-center px-2.5 py-1
+               rounded-md text-xs font-medium leading-none
+               whitespace-nowrap
+               {{ colors.get(color, colors['slate']) }}"
+>
+  {{ text }}
+</span>
+{% endmacro %} {# ================= PENILAIAN KELAYAKAN ================= #} {%
+macro status_badge(status, label=none) %} {% set statuses = { 'eligible':
+('Layak', 'emerald'), 'upgrade': ('Perlu upgrade', 'amber'), 'replace': ('Perlu
+penggantian', 'rose') } %} {% set item = statuses.get(status, ('Belum dinilai',
+'slate')) %} {{ pill(label or item[0], item[1]) }} {% endmacro %} {#
+================= STATUS ASET ================= #} {% macro
+asset_status_badge(status, label=none) %} {% set statuses = { 'available':
+('Tersedia', 'emerald'), 'used': ('Digunakan', 'indigo'), 'repair': ('Dalam
+perbaikan', 'amber'), 'inactive': ('Tidak aktif', 'slate'), 'disposed':
+('Dihapuskan', 'slate'), 'lost': ('Hilang', 'rose') } %} {% set item =
+statuses.get(status, ('Belum ditentukan', 'slate')) %} {{ pill(label or item[0],
+item[1]) }} {% endmacro %} {# ================= KONDISI FISIK =================
+#} {% macro condition_badge(condition, label=none) %} {% set conditions = {
+'good': ('Baik', 'emerald'), 'fair': ('Cukup', 'amber'), 'poor': ('Rusak',
+'rose') } %} {% set item = conditions.get(condition, ('Belum diketahui',
+'slate')) %} {{ pill(label or item[0], item[1]) }} {% endmacro %} {#
+================= KEPEMILIKAN ================= #} {% macro
+ownership_badge(ownership, label=none) %} {% set ownerships = {
+'office_inventory': ('Milik perusahaan', 'slate'), 'personal': ('Milik pribadi',
+'slate'), 'rent': ('Sewa', 'slate') } %} {% set item = ownerships.get(ownership,
+('Belum ditentukan', 'slate')) %} {{ pill(label or item[0], item[1]) }} {%
+endmacro %} {# ================= PENANDA WAJIB ================= #} {% macro
+required_mark() %}
+<span class="text-rose-500 font-medium" aria-hidden="true">*</span>
+{% endmacro %} {# ================= KETERANGAN FORMULIR ================= #} {%
+macro required_help() %}
+<p class="text-xs text-slate-500 leading-relaxed">
+  Kolom bertanda {{ required_mark() }} wajib diisi. Kolom lainnya bersifat
+  opsional.
+</p>
 {% endmacro %}

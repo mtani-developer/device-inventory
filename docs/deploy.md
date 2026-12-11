@@ -10,10 +10,10 @@ App sudah sadar sub-path lewat `ProxyFix` + header `X-Forwarded-Prefix`.
 
 ## 1. Ambil kode & buat virtualenv
 ```bash
-sudo mkdir -p /var/www/laptop-inventory
-sudo chown $USER:$USER /var/www/laptop-inventory
-git clone <URL_REPO> /var/www/laptop-inventory
-cd /var/www/laptop-inventory
+sudo mkdir -p /var/www/html/laptop-inventory
+sudo chown $USER:$USER /var/www/html/laptop-inventory
+git clone <URL_REPO> /var/www/html/laptop-inventory
+cd /var/www/html/laptop-inventory
 
 python3 -m venv venv
 ./venv/bin/pip install --upgrade pip
@@ -33,14 +33,14 @@ ADMIN_PASSWORD=...
 SUBMIT_TOKEN=...
 FLASK_SECRET_KEY=...
 SERVER_BASE_URL=https://mtani.demosiapp.com/laptop-inventory
-DB_PATH=/var/www/laptop-inventory/data/inventory.db
+DB_PATH=/var/www/html/laptop-inventory/data/inventory.db
 ```
 
 ## 3. Folder data + permission
 `data/cpu_seed.csv` ikut repo (acuan PassMark). DB dibuat otomatis saat start.
 ```bash
 mkdir -p data
-sudo chown -R www-data:www-data /var/www/laptop-inventory/data
+sudo chown -R www-data:www-data /var/www/html/laptop-inventory/data
 ```
 > Service jalan sebagai `www-data`, jadi folder `data/` wajib writable olehnya.
 
@@ -74,7 +74,7 @@ sudo nginx -t && sudo systemctl reload nginx
 DB produksi sudah punya skema (dibuat `init_db()` lama). Cukup **baseline**-kan
 sekali agar yoyo tahu skema sudah ada, tanpa menjalankan ulang apa-apa:
 ```bash
-cd /var/www/laptop-inventory
+cd /var/www/html/laptop-inventory
 git pull
 ./venv/bin/pip install -r requirements.txt          # ada yoyo-migrations baru
 sudo cp data/inventory.db data/inventory.db.pre-yoyo.bak   # backup dulu
@@ -86,7 +86,7 @@ sudo systemctl restart laptop-inventory
 > Selalu pakai **`./venv/bin/python`** (di Ubuntu `python` tidak ada — adanya
 > `python3`), dan jalankan sebagai **`www-data`** agar file DB tetap dimiliki service.
 ```bash
-cd /var/www/laptop-inventory                              # sesuaikan path instalasi Anda
+cd /var/www/html/laptop-inventory                              # sesuaikan path instalasi Anda
 git pull
 ./venv/bin/pip install -r requirements.txt
 sudo cp data/inventory.db data/inventory.db.bak           # backup sebelum migrasi
@@ -109,7 +109,7 @@ Sekali jalan saat update ke rilis ini. Tabel baru (`scoring_profiles`) & kolom
 hapus profil `olah_data`) **wajib** lewat skrip — `INSERT OR IGNORE` tak bisa
 menghapus/mengubah baris lama:
 ```bash
-cd /var/www/laptop-inventory
+cd /var/www/html/laptop-inventory
 sudo cp data/inventory.db data/inventory.db.bak
 set -a; . ./.env; set +a                                  # ambil DB_PATH dari .env
 sudo -u www-data -E ./venv/bin/python migrate_workgroups_2026_06.py
@@ -122,7 +122,7 @@ disentuh. Selesai → `/admin/skoring` → "Hitung ulang semua".
 ### Rilis 2026-06b — skor CPU akurat, export XLSX berformula, bulk edit
 **Murni kode — tanpa migrasi skema/data, tanpa dependency baru.** Jalur rutin saja:
 ```bash
-cd /var/www/laptop-inventory
+cd /var/www/html/laptop-inventory
 git pull
 ./venv/bin/pip install -r requirements.txt          # tak ada dep baru; aman
 sudo cp data/inventory.db data/inventory.db.bak
@@ -136,6 +136,27 @@ menggelembung (nama CPU generik dulu tercocok ke varian terkuat). Isi rilis:
   nilai dihitung di Python (selalu tampil; rumus openpyxl kosong di Protected View).
 - Bulk edit penempatan dari dashboard (tab Laptop & Karyawan).
 - Panah "Detail ->" tak lagi turun ke baris bawah.
+
+### Rilis 2026-12 — form "Tambah Aset IT" (UI baru) + kolom aset
+**Ada migrasi skema (`0002.form-aset-baru`)** — rebuild tabel `submissions`:
+pemegang & kategori kerja jadi opsional, kepemilikan `rental` (Sewa), kolom baru
+`device_type`, `asset_company`, `asset_location`, `asset_status`, `assigned_at`.
+Data lama disalin utuh (kolom baru NULL). **Migrasi WAJIB sebelum restart**:
+```bash
+cd /var/www/laptop-inventory
+git pull
+./venv/bin/pip install -r requirements.txt
+sudo cp data/inventory.db data/inventory.db.pre-0002.bak       # backup wajib
+sudo -u www-data ./venv/bin/python migrate.py apply            # 0001 (no-op bila sudah) + 0002
+sudo systemctl restart laptop-inventory
+```
+> **JANGAN** jalankan `migrate.py mark` di rilis ini: `mark` menandai SEMUA migrasi
+> pending (termasuk 0002) sebagai applied TANPA menjalankannya → kolom baru tak ada.
+> Cukup `apply`: 0001 idempoten (`IF NOT EXISTS`), jadi aman walau DB belum di-baseline.
+
+Cek: log start tidak lagi berisi "MIGRASI BELUM DITERAPKAN". Lalu `/admin/skoring` →
+"Hitung ulang semua". Aset tanpa kategori kerja tampil **"Belum dinilai"**.
+Rollback darurat: `migrate.py rollback` (lossy: kolom aset dibuang) atau pulihkan backup.
 
 ## Troubleshooting
 - **502 Bad Gateway** → gunicorn mati: `journalctl -u laptop-inventory -n 50 --no-pager`.

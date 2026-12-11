@@ -50,6 +50,13 @@ PASSMARK_PER_THREAD = 1800
 
 LABEL = {"eligible": "Layak", "upgrade": "Upgrade", "replace": "Ganti"}
 
+# §A.5.B — kepemilikan BUKAN aset perusahaan: tanpa EOL & tak dirotasi.
+NON_OWNED_STATUSES = {"personal", "rental"}
+
+# Kolom skor yang dikosongkan bila perangkat belum punya kategori kerja.
+SCORE_COLUMNS = ("score_spec", "score_load", "score_total", "status",
+                 "status_reasons", "eol_year")
+
 
 def get_profiles():
     """{key: {cpu_floor, cpu_ideal, ram_min, ram_ideal}} dari DB (fallback DEFAULT)."""
@@ -565,8 +572,8 @@ def score_submission(sub: dict, current_year: int) -> dict:
         lifespan = int(round(settings["base_lifespan_years"]))
         eol_year = int(purchase_year) + lifespan
 
-    # §A.5.B — laptop personal: aset pribadi tak disusutkan perusahaan -> EOL NULL.
-    if (sub.get("laptop_status") or "").strip().lower() == "personal":
+    # §A.5.B — laptop personal/sewa: bukan aset yang disusutkan perusahaan -> EOL NULL.
+    if (sub.get("laptop_status") or "").strip().lower() in NON_OWNED_STATUSES:
         eol_year = None
 
     return {
@@ -577,6 +584,33 @@ def score_submission(sub: dict, current_year: int) -> dict:
         "status_reasons": reasons,
         "eol_year": eol_year,
     }
+
+
+def score_fields(sub: dict, current_year: int) -> dict:
+    """Kolom skor siap-simpan untuk `sub` (kolom DB) — dipakai submit & admin.
+
+    cpu_passmark SELALU diturunkan ulang dari cpu_model (cache turunan; bila
+    model tak dikenali -> estimasi kasar dari thread/core, §6).
+    Tanpa work_group -> perangkat BELUM DINILAI: semua kolom skor None
+    (cpu_passmark tetap diisi). status_reasons dikembalikan sebagai JSON string.
+    """
+    import json
+
+    s = dict(sub)
+    pm, est = cpu_passmark(s.get("cpu_model"))
+    if est:
+        threads = _num(s.get("cpu_threads")) or _num(s.get("cpu_cores"))
+        pm = int(round(threads * PASSMARK_PER_THREAD)) if threads else 0
+    out = {"cpu_passmark": pm}
+    if not (s.get("work_group") or "").strip():
+        out.update({c: None for c in SCORE_COLUMNS})
+        return out
+    s["cpu_passmark"] = pm
+    s["cpu_estimated"] = est
+    result = score_submission(s, current_year=current_year)
+    out.update(result)
+    out["status_reasons"] = json.dumps(result["status_reasons"], ensure_ascii=False)
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -903,9 +937,9 @@ def suggest_placement(sub, current_year=None):
     cur_label = labels.get(cur_key, cur_key)
 
     # §A.5.B/C (revisi 2026-06) — batasan rotasi:
-    #   personal   : aset pribadi tak ditukar-silang antar karyawan.
-    #   management : VIP, laptopnya tak pernah ditarik ke bawah untuk staf.
-    is_personal = (sub.get("laptop_status") or "").strip().lower() == "personal"
+    #   personal/rental : aset pribadi/sewa tak ditukar-silang antar karyawan.
+    #   management      : VIP, laptopnya tak pernah ditarik ke bawah untuk staf.
+    is_personal = (sub.get("laptop_status") or "").strip().lower() in NON_OWNED_STATUSES
     lock_rotation = is_personal or cur_key == "management"
 
     # Best-fit = kelompok layak yang BUKAN kelompok sekarang (None bila terkunci).

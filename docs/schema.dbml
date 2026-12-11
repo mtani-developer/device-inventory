@@ -29,8 +29,27 @@ Enum work_group {
 }
 
 Enum laptop_status {
-  office_inventory
-  personal
+  office_inventory [note: 'Milik perusahaan']
+  personal         [note: 'Milik pribadi — tanpa EOL, tak dirotasi']
+  rental           [note: 'Sewa — diperlakukan seperti personal (migrasi 0002)']
+}
+
+Enum device_type {
+  laptop
+  desktop
+  mini_pc
+  workstation
+  all_in_one
+  other
+}
+
+Enum asset_status {
+  available [note: 'Tersedia']
+  in_use    [note: 'Digunakan']
+  repair    [note: 'Dalam perbaikan']
+  inactive  [note: 'Tidak aktif']
+  disposed  [note: 'Dihapuskan']
+  lost      [note: 'Hilang']
 }
 
 Enum physical_condition {
@@ -118,13 +137,20 @@ Table submissions {
   source            submission_source
 
   // — Pemegang (menempel ke submission, BUKAN ke device) —
-  holder_name       varchar            [not null]
+  holder_name       varchar            [note: 'OPSIONAL sejak 0002 — NULL = aset belum punya pengguna (employee_id NULL)']
   holder_position   varchar            [note: 'Teks bebas jabatan']
   holder_company    varchar
   holder_location   varchar            [note: 'Kota / cabang']
-  work_group        work_group         [not null, note: 'Dipilih user via dropdown; admin bisa koreksi']
+  assigned_at       date               [note: 'Tanggal penyerahan ke pengguna (ISO YYYY-MM-DD)']
+  work_group        work_group         [note: 'OPSIONAL sejak 0002 — NULL = belum dinilai (kolom skor NULL)']
   work_group_other  varchar            [note: 'Teks bebas bila work_group = other']
-  laptop_status     laptop_status
+  laptop_status     laptop_status      [note: 'Kepemilikan (wajib di form)']
+
+  // — Informasi aset (form "Tambah Aset IT", migrasi 0002) —
+  device_type       device_type        [note: 'Wajib di form']
+  asset_company     varchar            [note: 'Perusahaan pemilik / terkait / penyewa — wajib di form']
+  asset_location    varchar            [note: 'Kantor / cabang tempat aset']
+  asset_status      asset_status       [note: 'Wajib di form']
 
   // — Identitas aset (disalin ke device saat pencocokan) —
   hostname          varchar

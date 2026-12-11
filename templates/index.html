@@ -1,785 +1,425 @@
 {% extends "base_public.html" %}
-{% block title %}Form Pendataan Laptop — MTani{% endblock %}
+{% block title %}Tambah Aset IT — M Group{% endblock %}
+
+{# Field names follow the existing API where possible. #}
+{% macro field_label(id, text, required=false) -%}
+<label for="{{ id }}" class="block text-sm font-medium text-slate-700 mb-1.5">{{ text }}{% if required %} <span class="text-rose-600" aria-hidden="true">*</span>{% endif %}</label>
+{%- endmacro %}
+{% macro text_field(id, text, placeholder='', required=false, type='text') -%}
+<div>
+  {{ field_label(id, text, required) }}
+  <input id="{{ id }}" name="{{ id }}" type="{{ type }}" value="{{ prefill.get(id) if prefill.get(id) is not none else '' }}" placeholder="{{ placeholder }}" {% if required %}required{% endif %} {% if type == 'number' %}min="1900" max="2100" step="1"{% endif %} class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+</div>
+{%- endmacro %}
+{% macro select_field(id, text, options, placeholder, required=false) -%}
+<div>
+  {{ field_label(id, text, required) }}
+  <select id="{{ id }}" name="{{ id }}" {% if required %}required{% endif %} class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+    <option value="">{{ placeholder }}</option>
+    {% for value, label in options %}<option value="{{ value }}" {% if prefill.get(id) == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+</div>
+{%- endmacro %}
+{% macro section_header(number, title, description) -%}
+<header class="flex items-start gap-3 mb-5 pb-4 border-b border-slate-100">
+  <span class="flex shrink-0 items-center justify-center w-8 h-8 rounded-lg bg-slate-100 text-sm font-semibold text-slate-600">{{ number }}</span>
+  <div><h2 class="font-semibold text-slate-900">{{ title }}</h2><p class="text-sm text-slate-500 mt-0.5">{{ description }}</p></div>
+</header>
+{%- endmacro %}
+
 {% block content %}
-    <div class="container mx-auto px-4 py-10 max-w-3xl">
-      <!-- Header -->
-      <div class="mb-6">
-        <a
-          href="{{ request.script_root }}/"
-          class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-indigo-600"
-        >
-          {{ icon('arrow-left', 'w-4 h-4') }}
-          Kembali ke halaman utama
-        </a>
-        <h1 class="text-2xl font-bold text-slate-900 mt-3">
-          Form Pendataan & Uji Kelayakan Laptop
-        </h1>
-        <p class="text-sm text-slate-500 mt-1">
-          Lengkapi data berikut, lalu klik
-          <span class="font-semibold">Kirim Data</span> di bawah. Kolom bertanda
-          <span class="text-rose-500">*</span> wajib diisi.
-        </p>
+<main class="container mx-auto max-w-4xl px-4 py-8 md:py-12">
+  <header class="mb-6">
+    <a href="{{ request.script_root }}/" class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-indigo-600">{{ icon('arrow-left', 'w-4 h-4') }} Kembali ke panduan</a>
+    <h1 class="mt-3 text-2xl md:text-3xl font-bold tracking-tight text-slate-900">Tambah Aset IT</h1>
+    <p class="mt-1 text-sm text-slate-500">Catat informasi aset, spesifikasi, dan pengguna perangkat.</p>
+  </header>
+  <input type="hidden" id="submit_token" value="{{ submit_token }}">
+  <form id="form-wrap" class="space-y-5" novalidate>
+    <!-- 1. Informasi aset -->
+    <section class="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
+      {{ section_header(1, 'Informasi Aset', 'Identitas, kepemilikan, dan kondisi aset.') }}
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {{ select_field('device_type', 'Jenis perangkat', [('laptop','Laptop'),('desktop','PC Desktop'),('mini_pc','Mini PC'),('workstation','Workstation'),('all_in_one','All-in-One PC'),('other','Lainnya')], 'Pilih jenis perangkat', true) }}
+        {{ text_field('asset_no', 'Nomor aset', 'Contoh: IT-001') }}
+        {{ select_field('laptop_status', 'Kepemilikan', [('office_inventory','Milik perusahaan'),('personal','Milik pribadi'),('rental','Sewa')], 'Pilih kepemilikan', true) }}
+        <div>
+          <label for="asset_company" class="block text-sm font-medium text-slate-700 mb-1.5"><span id="company-label">Perusahaan pemilik</span> <span class="text-rose-600" aria-hidden="true">*</span></label>
+          <input id="asset_company" name="asset_company" required value="{{ prefill.get('asset_company') or '' }}" placeholder="Nama perusahaan" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+          <p id="company-hint" class="hidden mt-1 text-xs text-slate-500"></p>
+        </div>
+        {{ text_field('asset_location', 'Lokasi aset', 'Kantor / cabang') }}
+        {{ select_field('asset_status', 'Status aset', [('available','Tersedia'),('in_use','Digunakan'),('repair','Dalam perbaikan'),('inactive','Tidak aktif'),('disposed','Dihapuskan'),('lost','Hilang')], 'Pilih status', true) }}
+        {{ select_field('physical_condition', 'Kondisi fisik', [('good','Baik'),('fair','Cukup'),('poor','Rusak')], 'Pilih kondisi') }}
+        {{ text_field('purchase_year', 'Tahun pembelian', 'Contoh: 2024', type='number') }}
+        <div class="sm:col-span-2">
+          {{ field_label('work_group', 'Kategori kebutuhan kerja') }}
+          <select id="work_group" name="work_group" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+            <option value="">Belum ditentukan</option>
+            {% for g in work_groups %}<option value="{{ g.key }}" {% if prefill.get('work_group') == g.key %}selected{% endif %}>{{ 'Lainnya' if g.key == 'other' else g.label }}</option>{% endfor %}
+          </select>
+          <input id="work_group_other" aria-label="Kategori kebutuhan kerja lainnya" value="{{ prefill.get('work_group_other') or '' }}" placeholder="Masukkan kategori kebutuhan kerja" class="hidden mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-500">
+          <p class="mt-1.5 text-xs text-slate-500">Digunakan sebagai parameter penilaian kelayakan perangkat.</p>
+        </div>
       </div>
+      <fieldset class="mt-5 border-t border-slate-100 pt-5">
+        <legend class="sr-only">Kelengkapan perangkat</legend>
+        <h3 class="text-sm font-medium text-slate-700">Kelengkapan perangkat</h3>
+        <p class="mt-1 text-xs text-slate-500">Pilih aksesori yang tersedia bersama aset. Monitor dicatat terpisah.</p>
+        {% set existing_accessories = (prefill.get('accessories') or '').split(', ') %}
+        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {% for value, label in [('Charger','Charger / adaptor'),('Mouse','Mouse'),('Keyboard','Keyboard'),('Tas Laptop','Tas laptop'),('Kabel Daya','Kabel daya')] %}
+          <label class="flex items-center gap-2.5 rounded-lg border border-slate-200 px-3 py-2.5 text-sm cursor-pointer has-[:checked]:border-indigo-300 has-[:checked]:bg-indigo-50/40"><input type="checkbox" name="accessories" value="{{ value }}" {% if value in existing_accessories %}checked{% endif %} class="chk-item h-4 w-4 accent-indigo-600">{{ label }}</label>
+          {% endfor %}
+          <label class="flex items-center gap-2.5 rounded-lg border border-slate-200 px-3 py-2.5 text-sm cursor-pointer has-[:checked]:border-indigo-300"><input type="checkbox" id="chk-none" {% if 'Tidak ada' in existing_accessories %}checked{% endif %} class="h-4 w-4 accent-indigo-600">Tidak ada kelengkapan</label>
+        </div>
+        <div class="mt-3" id="accessories-other-wrap"><label for="accessories_other" class="block text-xs font-medium text-slate-600 mb-1">Aksesori lainnya</label><input id="accessories_other" placeholder="Jika ada" value="{{ existing_accessories | reject('in', ['Charger','Mouse','Keyboard','Tas Laptop','Kabel Daya','Tidak ada','']) | join(', ') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"></div>
+      </fieldset>
+      <div class="mt-5">
+        {{ field_label('issues', 'Keluhan atau keterangan') }}
+        <textarea id="issues" name="issues" rows="3" placeholder="Contoh: perangkat sering lambat atau terdapat kerusakan fisik." class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">{{ prefill.get('issues') or '' }}</textarea>
+        <p class="mt-1 text-xs text-slate-500">Kosongkan jika tidak ada keterangan tambahan.</p>
+      </div>
+    </section>
 
-      <input type="hidden" id="submit_token" value="{{ submit_token }}" />
-
-      <div id="form-wrap" class="space-y-5">
-        <!-- ================= SECTION 1: Data Diri ================= -->
-        <section
-          class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 md:p-8"
-        >
-          <div class="flex items-center gap-2.5 mb-5">
-            <span
-              class="flex items-center justify-center w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600"
-            >
-              {{ icon('users', 'w-5 h-5') }}
-            </span>
-            <h2 class="font-bold text-slate-800">Data Diri</h2>
-          </div>
-          <div class="space-y-5">
+    <!-- 2. Spesifikasi: satu form untuk otomatis dan manual -->
+    <section class="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
+      {{ section_header(2, 'Spesifikasi Perangkat', 'Informasi teknis perangkat.') }}
+      <p id="spec-hint" class="mb-5 rounded-lg bg-slate-50 border border-slate-200 p-3 text-sm text-slate-600" aria-live="polite"></p>
+      {% set primary_groups = [
+        ('Identitas perangkat', [('brand','Merek'),('model','Model'),('serial','Nomor seri'),('hostname','Hostname')]),
+        ('Prosesor & memori', [('cpu','Prosesor'),('ram_gb','RAM (GB)'),('ram_type','Tipe RAM'),('gpu','GPU / kartu grafis')]),
+        ('Penyimpanan & sistem operasi', [('ssd_gb','SSD (GB)'),('hdd_gb','HDD (GB)'),('ssd_type','Tipe SSD'),('os','Sistem operasi')])
+      ] %}
+      {% set advanced_groups = [
+        ('Identitas & CPU', [('mac','MAC Address'),('motherboard','Motherboard'),('cpu_cores','Jumlah core CPU'),('cpu_threads','Jumlah thread CPU'),('cpu_arch','Arsitektur CPU'),('cpu_speed_mhz','Kecepatan CPU (MHz)')]),
+        ('Memori', [('ram_speed_mhz','Kecepatan RAM (MHz)'),('ram_usage_pct','Pemakaian RAM (%)'),('ram_usage_gb','RAM terpakai (GB)'),('ram_slots_used','Slot RAM terpakai'),('ram_slots_total','Total slot RAM'),('ram_max_gb','RAM maksimum (GB)')]),
+        ('Penyimpanan', [('disk_health_pct','Kesehatan penyimpanan (%)'),('disk_health_raw','Status penyimpanan'),('os_total_gb','Kapasitas disk OS (GB)'),('os_free_gb','Sisa disk OS (GB)')]),
+        ('Baterai (jika tersedia)', [('battery_pct','Kapasitas baterai (%)'),('battery_wh_full','Kapasitas penuh saat ini (Wh)'),('battery_wh_design','Kapasitas desain (Wh)')]),
+        ('Keamanan & Windows 11 (jika relevan)', [('tpm_version','TPM'),('secure_boot','Secure Boot'),('win11_ready','Kompatibilitas Windows 11'),('win11_blockers','Catatan Windows 11')])
+      ] %}
+      {% macro spec_groups(groups) %}
+        {% for group_name, fields in groups %}
+        <div>
+          <h3 class="text-sm font-semibold text-slate-700 mb-3">{{ group_name }}</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {% for fname, flabel in fields %}
+            {% set fval = prefill.get(fname) %}
+            {% set detected = fval is not none and (fval|string|trim) != '' %}
             <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1"
-                >Nama Karyawan <span class="text-rose-500">*</span></label
-              >
-              <input
-                type="text"
-                id="holder_name"
-                required
-                placeholder="Nama lengkap karyawan"
-                class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1"
-                >Kelompok Penggunaan Laptop
-                <span class="text-rose-500">*</span></label
-              >
-              <select
-                id="work_group"
-                required
-                onchange="toggleOtherGroup()"
-                class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-              >
-                <option value="">— Pilih kelompok penggunaan laptop —</option>
-                {% for g in work_groups %}
-                <option value="{{ g.key }}">{{ "Lainnya…" if g.key == "other" else g.label }}</option>
-                {% endfor %}
-              </select>
-              <input
-                type="text"
-                id="work_group_other"
-                placeholder="Tuliskan kelompok penggunaan laptop"
-                class="hidden mt-2 w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1"
-                >Jabatan <span class="text-rose-500">*</span></label
-              >
-              <input
-                type="text"
-                id="holder_position"
-                required
-                placeholder="Staff IT, SPV Lapangan, dll."
-                class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-              />
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-1"
-                  >Perusahaan <span class="text-rose-500">*</span></label
-                >
-                <input
-                  type="text"
-                  id="holder_company"
-                  required
-                  placeholder="Nama perusahaan"
-                  class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                />
-              </div>
-              <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-1"
-                  >Lokasi Penempatan <span class="text-rose-500">*</span></label
-                >
-                <input
-                  type="text"
-                  id="holder_location"
-                  required
-                  placeholder="Kota / cabang"
-                  class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- ================= SECTION 2: Spesifikasi (otomatis) ================= -->
-        <section
-          class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 md:p-8"
-        >
-          <div class="flex items-center justify-between mb-5">
-            <div class="flex items-center gap-2.5">
-              <span
-                class="flex items-center justify-center w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600"
-              >
-                {{ icon('desktop', 'w-5 h-5') }}
-              </span>
-              <h2 class="font-bold text-slate-800">Spesifikasi Laptop</h2>
-            </div>
-            <div class="flex gap-2 text-[10px]">
-              <span
-                id="badge-auto"
-                class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 font-semibold transition-opacity"
-                >Otomatis</span
-              >
-              <span
-                id="badge-manual"
-                class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 font-semibold transition-opacity"
-                >Manual</span
-              >
-            </div>
-          </div>
-          <p
-            id="spec-hint"
-            class="hidden mb-4 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-3 flex gap-2"
-          >
-            {{ icon('info-circle', 'w-4 h-4 shrink-0 mt-px text-slate-400') }}
-            <span
-              >Spesifikasi belum terdeteksi otomatis. Bila Anda tahu, isi
-              manual; bila tidak, biarkan kosong — Tim IT akan melengkapi.</span
-            >
-          </p>
-
-          {% set groups = [ ('Identitas', [('hostname','Nama Perangkat /
-          Hostname'),('serial','Nomor Seri'),('mac','MAC
-          Address'),('brand','Merek'),('model','Model'),('motherboard','Motherboard')]),
-          ('CPU',
-          [('cpu','Model CPU / Prosesor'),('cpu_cores','Core
-          Fisik'),('cpu_threads','Thread'),('cpu_arch','Arsitektur'),('cpu_speed_mhz','Kecepatan
-          CPU (MHz)')]), ('RAM', [('ram_gb','RAM (GB)'),('ram_type','Tipe
-          RAM'),('ram_speed_mhz','Kecepatan RAM
-          (MHz)'),('ram_usage_pct','Pemakaian RAM (%)'),('ram_usage_gb','RAM
-          Terpakai (GB)'),('ram_slots_used','Slot RAM
-          Terpakai'),('ram_slots_total','Slot RAM Total'),('ram_max_gb','RAM
-          Maksimum (GB)')]), ('Penyimpanan & OS', [('ssd_gb','SSD
-          (GB)'),('ssd_type','Tipe SSD'),('hdd_gb','HDD (GB)'),('disk_health_pct','Kesehatan
-          Disk (%)'),('disk_health_raw','Status Disk'),('os','Sistem
-          Operasi'),('os_total_gb','Kapasitas Disk OS (GB)'),('os_free_gb','Sisa
-          Disk OS (GB)')]), ('GPU & Baterai', [('gpu','GPU / Kartu
-          Grafis'),('battery_pct','Kapasitas Baterai
-          (%)'),('battery_wh_full','Kapasitas Penuh Saat Ini
-          (Wh)'),('battery_wh_design','Kapasitas Desain (Wh)')]),
-          ('Keamanan & Windows 11', [('tpm_version','TPM'),('secure_boot','Secure
-          Boot'),('win11_ready','Siap Windows 11'),('win11_blockers','Catatan Win11')]), ] %}
-
-          <div class="space-y-5">
-            {% for gname, fields in groups %}
-            <div>
-              <h3 class="text-xs font-bold uppercase text-slate-400 mb-2">
-                {{ gname }}
-              </h3>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {% for fname, flabel in fields %} {% set fval =
-                prefill.get(fname, '') %}
-                <div>
-                  <label
-                    class="text-xs font-medium text-slate-500 flex items-center gap-1.5 mb-1"
-                  >
-                    {{ flabel }} {% if fval %}<span
-                      class="px-1.5 py-px rounded bg-emerald-50 text-emerald-700 text-[9px] font-semibold border border-emerald-100"
-                      >AUTO</span
-                    >{% endif %}
-                  </label>
-                  <input
-                    type="text"
-                    name="{{ fname }}"
-                    data-spec
-                    value="{{ fval }}"
-                    {%
-                    if
-                    fval
-                    %}readonly{%
-                    endif
-                    %}
-                    class="w-full px-3 py-2 rounded-lg border text-sm {% if fval %}bg-emerald-50/40 border-emerald-100 text-slate-700 font-medium{% else %}border-slate-200 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500{% endif %} outline-none"
-                  />
-                </div>
-                {% endfor %}
-              </div>
+              <label for="spec-{{ fname }}" class="flex items-center justify-between gap-1 mb-1.5 text-xs font-medium text-slate-600">{{ flabel }}{% if detected %}<span class="text-emerald-700 text-[10px]">Otomatis</span>{% endif %}</label>
+              <input type="text" id="spec-{{ fname }}" name="{{ fname }}" data-spec value="{{ fval if detected else '' }}" {% if detected %}readonly{% else %}placeholder="Isi jika diketahui"{% endif %} class="w-full rounded-lg border px-3 py-2.5 text-sm outline-none {% if detected %}bg-emerald-50/40 border-emerald-200 text-slate-700{% else %}border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500{% endif %}">
             </div>
             {% endfor %}
           </div>
-        </section>
-
-        <!-- ================= SECTION 3: Aset & Kondisi ================= -->
-        <section
-          class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 md:p-8"
-        >
-          <div class="flex items-center gap-2.5 mb-5">
-            <span
-              class="flex items-center justify-center w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600"
-            >
-              {{ icon('check-circle', 'w-5 h-5') }}
-            </span>
-            <h2 class="font-bold text-slate-800">Aset &amp; Kondisi</h2>
-          </div>
-          <div class="space-y-6">
-            <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1"
-                >Nomor Aset Inventaris
-                <span class="text-slate-400 font-normal"
-                  >(opsional)</span
-                ></label
-              >
-              <input
-                type="text"
-                id="asset_no"
-                value="{{ prefill.get('asset_no','') }}"
-                placeholder="Contoh: AST-2026-001"
-                class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-2"
-                >Status Kepemilikan Laptop <span class="text-rose-500">*</span></label
-              >
-              <div class="grid grid-cols-2 gap-4">
-                <label
-                  class="cursor-pointer border-2 border-slate-200 rounded-xl p-4 flex items-center justify-center gap-2 hover:bg-slate-50 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/30"
-                >
-                  <input
-                    type="radio"
-                    name="laptop_status"
-                    value="office_inventory"
-                    class="hidden"
-                    required
-                  />
-                  {{ icon('building-office', 'w-5 h-5 text-slate-500') }}
-                  <span class="text-sm font-medium">Inventaris kantor</span>
-                </label>
-                <label
-                  class="cursor-pointer border-2 border-slate-200 rounded-xl p-4 flex items-center justify-center gap-2 hover:bg-slate-50 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/30"
-                >
-                  <input
-                    type="radio"
-                    name="laptop_status"
-                    value="personal"
-                    class="hidden"
-                  />
-                  {{ icon('home', 'w-5 h-5 text-slate-500') }}
-                  <span class="text-sm font-medium">Milik pribadi</span>
-                </label>
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-3"
-                >Kondisi Fisik <span class="text-rose-500">*</span></label
-              >
-              <div class="grid grid-cols-3 gap-3">
-                <label
-                  class="cursor-pointer border-2 border-slate-200 rounded-xl py-3 px-2 flex items-center justify-center gap-1.5 hover:bg-slate-50 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50/40"
-                >
-                  <input
-                    type="radio"
-                    name="physical_condition"
-                    value="good"
-                    class="hidden"
-                    required
-                  />
-                  {{ icon('check-circle', 'w-5 h-5 text-emerald-500', '1.6') }}
-                  <span class="text-sm font-medium">Baik</span>
-                </label>
-                <label
-                  class="cursor-pointer border-2 border-slate-200 rounded-xl py-3 px-2 flex items-center justify-center gap-1.5 hover:bg-slate-50 has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50/40"
-                >
-                  <input
-                    type="radio"
-                    name="physical_condition"
-                    value="fair"
-                    class="hidden"
-                  />
-                  {{ icon('warning-triangle', 'w-5 h-5 text-amber-500') }}
-                  <span class="text-sm font-medium">Cukup</span>
-                </label>
-                <label
-                  class="cursor-pointer border-2 border-slate-200 rounded-xl py-3 px-2 flex items-center justify-center gap-1.5 hover:bg-slate-50 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-50/40"
-                >
-                  <input
-                    type="radio"
-                    name="physical_condition"
-                    value="poor"
-                    class="hidden"
-                  />
-                  {{ icon('x-circle', 'w-5 h-5 text-rose-500') }}
-                  <span class="text-sm font-medium">Kurang</span>
-                </label>
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-2"
-                >Kelengkapan Laptop</label
-              >
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                <label
-                  class="flex items-center gap-3 px-4 py-3 border-2 border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 has-[:checked]:border-indigo-600"
-                  ><input
-                    type="checkbox"
-                    name="accessories"
-                    value="Charger"
-                    class="w-4 h-4 rounded text-indigo-600 chk-item"
-                  /><span class="text-sm">Charger</span></label
-                >
-                <label
-                  class="flex items-center gap-3 px-4 py-3 border-2 border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 has-[:checked]:border-indigo-600"
-                  ><input
-                    type="checkbox"
-                    name="accessories"
-                    value="Tas Laptop"
-                    class="w-4 h-4 rounded text-indigo-600 chk-item"
-                  /><span class="text-sm">Tas Laptop</span></label
-                >
-                <label
-                  class="flex items-center gap-3 px-4 py-3 border-2 border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 has-[:checked]:border-indigo-600"
-                  ><input
-                    type="checkbox"
-                    name="accessories"
-                    value="Mouse"
-                    class="w-4 h-4 rounded text-indigo-600 chk-item"
-                  /><span class="text-sm">Mouse</span></label
-                >
-                <label
-                  class="flex items-center gap-3 px-4 py-3 border-2 border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 has-[:checked]:border-indigo-600"
-                  ><input
-                    type="checkbox"
-                    id="chk-none"
-                    value="Tidak ada"
-                    class="w-4 h-4 rounded text-indigo-600"
-                    onchange="toggleNone(this)"
-                  /><span class="text-sm text-slate-400 italic"
-                    >Tidak ada kelengkapan</span
-                  ></label
-                >
-              </div>
-            </div>
-
-            <div>
-              <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-1"
-                  >Tahun Pembelian</label
-                >
-                <input
-                  type="number"
-                  id="purchase_year"
-                  min="2000"
-                  max="2100"
-                  placeholder="2022"
-                  class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1"
-                >Kerusakan / Keluhan</label
-              >
-              <textarea
-                id="issues"
-                rows="3"
-                placeholder="Kosongkan bila tidak ada"
-                class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 resize-none"
-              ></textarea>
-            </div>
-          </div>
-        </section>
-
-        <!-- Submit -->
-        <div class="sticky bottom-4">
-          <button
-            id="btn-kirim"
-            type="button"
-            onclick="submitForm()"
-            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2"
-          >
-            <svg
-              id="kirim-spinner"
-              class="hidden animate-spin h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-              ></path>
-            </svg>
-            <svg
-              id="kirim-icon"
-              class="w-5 h-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke-width="1.8"
-              stroke="currentColor"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5"
-              />
-            </svg>
-            <span id="kirim-text">Kirim Data</span>
-          </button>
         </div>
-      </div>
-
-      <!-- ================= SUKSES ================= -->
-      <div
-        id="section-sukses"
-        class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 p-8 text-center mt-5"
-      >
-        <div class="flex justify-center mb-3">
-          {{ icon('check-circle', 'w-14 h-14 text-emerald-500') }}
-        </div>
-        <h2 class="text-2xl font-bold text-slate-900 mb-2">Terima kasih!</h2>
-        <p class="text-slate-500 mb-6">
-          Data laptop Anda berhasil tersimpan ke inventaris MTani.
-        </p>
-        <div
-          id="hasil-skor"
-          class="text-left bg-slate-50 border border-slate-200 rounded-xl p-5 mb-6"
-        ></div>
-        <div class="flex flex-wrap items-center justify-center gap-3">
-          <span id="link-laporan-wrap" class="hidden">
-            <a
-              id="link-laporan"
-              href="#"
-              class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-6 rounded-xl"
-            >
-              {{ icon('printer-alt', 'w-5 h-5') }}
-              Lihat &amp; Cetak Laporan
-            </a>
-          </span>
-          <button
-            type="button"
-            onclick="location.reload()"
-            class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-6 rounded-xl"
-          >
-            Isi laptop lain
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <script>
-      const SUBMIT_TOKEN = document.getElementById("submit_token").value;
-      const STATUS_LABEL = {
-        eligible: "Layak",
-        upgrade: "Perlu Upgrade",
-        replace: "Sebaiknya Ganti",
-      };
-      // Label kelompok kerja — data-driven dari server (tabel work_groups).
-      const WORK_GROUP_LABEL = {
-        {% for g in work_groups %}{{ g.key | tojson }}: {{ g.label | tojson }},
         {% endfor %}
-      };
+      {% endmacro %}
+      <div class="space-y-5">{{ spec_groups(primary_groups) }}</div>
+      <details class="group mt-5 border-t border-slate-200 pt-4">
+        <summary class="flex items-center justify-between gap-2 cursor-pointer list-none text-sm font-semibold text-indigo-600 hover:text-indigo-800 [&::-webkit-details-marker]:hidden">Spesifikasi lanjutan <span class="group-open:rotate-180 transition-transform" aria-hidden="true">⌄</span></summary>
+        <div class="space-y-5 mt-5">{{ spec_groups(advanced_groups) }}</div>
+        <p class="mt-4 text-xs text-slate-500">Informasi baterai dan kompatibilitas Windows dapat dikosongkan jika tidak relevan.</p>
+      </details>
+    </section>
 
-      // Tampilkan hint bila tak ada spek otomatis terdeteksi, dan tandai
-      // badge mana (Otomatis/Manual) yang aktif sesuai cara pengisian.
-      // Badge mendeteksi langsung dari kolom: ada kolom readonly = Otomatis,
-      // ada kolom kosong yang diketik user = Manual (bisa keduanya aktif).
-      (function initSpecHint() {
-        const specs = [...document.querySelectorAll("input[data-spec]")];
-        const hasAuto = specs.some((i) => i.hasAttribute("readonly"));
-        document
-          .getElementById("spec-hint")
-          .classList.toggle("hidden", hasAuto);
+    <!-- 3. Pengguna aset (opsional) -->
+    <section class="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
+      {{ section_header(3, 'Pengguna Aset', 'Informasi karyawan yang menggunakan aset (opsional).') }}
+      <label class="flex items-center gap-2.5 cursor-pointer text-sm font-medium text-slate-700"><input type="checkbox" id="has_holder" aria-controls="holder-fields" {% if prefill.get('holder_name') or prefill.get('holder_position') or prefill.get('holder_company') or prefill.get('holder_location') or prefill.get('assigned_at') %}checked{% endif %} class="h-4 w-4 accent-indigo-600">Tambahkan informasi pengguna aset</label>
+      <p id="holder-hint" class="mt-2 text-sm text-slate-500">Aset dapat disimpan tanpa informasi pengguna.</p>
+      <div id="holder-fields" class="hidden mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="sm:col-span-2">{{ text_field('holder_name', 'Nama karyawan', 'Nama lengkap') }}</div>
+        {{ text_field('holder_position', 'Jabatan', 'Jabatan karyawan') }}
+        {{ text_field('holder_company', 'Perusahaan karyawan', 'Nama perusahaan') }}
+        {{ text_field('holder_location', 'Lokasi penempatan karyawan', 'Kantor / cabang') }}
+        {{ text_field('assigned_at', 'Tanggal penyerahan', type='date') }}
+      </div>
+    </section>
 
-        function refreshBadges() {
-          const hasManual = specs.some(
-            (i) => !i.hasAttribute("readonly") && i.value.trim() !== "",
-          );
-          document
-            .getElementById("badge-auto")
-            .classList.toggle("opacity-30", !hasAuto);
-          document
-            .getElementById("badge-manual")
-            .classList.toggle("opacity-30", !hasManual);
-        }
-        specs
-          .filter((i) => !i.hasAttribute("readonly"))
-          .forEach((i) => i.addEventListener("input", refreshBadges));
-        refreshBadges();
-      })();
+    <div class="flex items-start gap-2 text-sm text-slate-500 px-1">
+      {{ icon('info-circle', 'w-4 h-4 shrink-0 mt-0.5') }}
+      <p>Kolom bertanda <span class="text-rose-600 font-semibold">*</span> wajib diisi. Kolom lainnya bersifat opsional.</p>
+    </div>
+    <div id="form-error" role="alert" tabindex="-1" class="hidden rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"></div>
+    <div class="flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-4">
+      <a href="{{ request.script_root }}/" class="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</a>
+      <button id="btn-kirim" type="submit" class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed"><svg id="kirim-spinner" class="hidden animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span id="kirim-text">Simpan Aset</span></button>
+    </div>
+  </form>
 
-      function toggleOtherGroup() {
-        const isOther = document.getElementById("work_group").value === "other";
-        const inp = document.getElementById("work_group_other");
-        inp.classList.toggle("hidden", !isOther);
-        if (!isOther) inp.value = "";
-        else inp.focus();
-      }
-      function toggleNone(chk) {
-        document.querySelectorAll(".chk-item").forEach((item) => {
-          item.disabled = chk.checked;
-          if (chk.checked) item.checked = false;
-        });
-      }
-      function getAccessories() {
-        if (document.getElementById("chk-none").checked) return "Tidak ada";
-        const vals = [...document.querySelectorAll(".chk-item:checked")].map(
-          (i) => i.value,
-        );
-        return vals.length ? vals.join(", ") : "Tidak ada";
-      }
-      function radioVal(name) {
-        const el = document.querySelector('input[name="' + name + '"]:checked');
-        return el ? el.value : "";
-      }
-      function flagInvalid(el) {
-        el.classList.add("border-rose-400", "ring-2", "ring-rose-200");
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        el.focus({ preventScroll: true });
-      }
-      function clearInvalid(el) {
-        el.classList.remove("border-rose-400", "ring-2", "ring-rose-200");
-      }
+  <!-- ================= SUKSES ================= -->
+  <div
+    id="section-sukses"
+    class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 p-8 text-center mt-5"
+  >
+    <div class="flex justify-center mb-3">
+      {{ icon('check-circle', 'w-14 h-14 text-emerald-500') }}
+    </div>
+    <h2 class="text-2xl font-bold text-slate-900 mb-2">Data berhasil disimpan</h2>
+    <p class="text-slate-500 mb-6">
+      Aset telah tersimpan ke dalam inventaris.
+    </p>
+    <div
+      id="hasil-skor"
+      class="text-left bg-slate-50 border border-slate-200 rounded-xl p-5 mb-6"
+    ></div>
+    <div class="flex flex-wrap items-center justify-center gap-3">
+      <span id="link-laporan-wrap" class="hidden">
+        <a
+          id="link-laporan"
+          href="#"
+          class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-6 rounded-xl"
+        >
+          {{ icon('printer-alt', 'w-5 h-5') }} Lihat detail aset
+        </a>
+      </span>
+      <a
+        href="{{ request.script_root }}/"
+        class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-6 rounded-lg"
+      >
+        Tambah aset lain
+      </a>
+    </div>
+  </div>
+</main>
+{% endblock %}
 
-      async function submitForm() {
-        const btn = document.getElementById("btn-kirim");
-        const spinner = document.getElementById("kirim-spinner");
-        const icon = document.getElementById("kirim-icon");
-        const txt = document.getElementById("kirim-text");
+{% block scripts %}
+{{ super() }}
+<script>
+  const $ = (id) => document.getElementById(id);
+  const form = $("form-wrap");
+  const value = (id) => $(id).value.trim();
+  const root = {{ request.script_root | tojson }};
+  const SUBMIT_TOKEN = $("submit_token").value;
+  const STATUS_LABEL = { eligible: "Layak", upgrade: "Perlu Upgrade", replace: "Perlu Penggantian" };
+  const WORK_GROUP_LABEL = {
+    {% for g in work_groups %}{{ g.key | tojson }}: {{ g.label | tojson }},{% endfor %}
+  };
+  const specs = [...form.querySelectorAll("input[data-spec]")];
+  const hasAuto = specs.some(i => i.readOnly);
+  $("spec-hint").textContent = hasAuto
+    ? "Spesifikasi terdeteksi otomatis. Data yang terdeteksi tidak dapat diubah; lengkapi kolom kosong jika diketahui."
+    : "Isi spesifikasi yang diketahui. Kolom yang tidak diketahui atau tidak relevan dapat dikosongkan.";
 
-        // --- Validasi field wajib ---
-        const nameEl = document.getElementById("holder_name");
-        const groupEl = document.getElementById("work_group");
-        const otherEl = document.getElementById("work_group_other");
-        [nameEl, groupEl, otherEl].forEach(clearInvalid);
-        if (!nameEl.value.trim()) {
-          flagInvalid(nameEl);
-          alert("Nama lengkap wajib diisi.");
-          return;
-        }
-        if (!groupEl.value) {
-          flagInvalid(groupEl);
-          alert("Pilih kelompok penggunaan laptop.");
-          return;
-        }
-        if (groupEl.value === "other" && !otherEl.value.trim()) {
-          flagInvalid(otherEl);
-          alert("Tuliskan penggunaan laptop pada pilihan Lainnya.");
-          return;
-        }
+  function syncOwnership() {
+    const personal = value("laptop_status") === "personal";
+    const rental = value("laptop_status") === "rental";
+    $("company-label").textContent = personal ? "Perusahaan terkait" : rental ? "Perusahaan penyewa" : "Perusahaan pemilik";
+    $("company-hint").textContent = personal ? "Perusahaan tempat perangkat pribadi digunakan." : rental ? "Perusahaan yang menyewa perangkat." : "";
+    $("company-hint").classList.toggle("hidden", !personal && !rental);
+  }
+  function syncWorkGroup() {
+    const other = value("work_group") === "other";
+    $("work_group_other").classList.toggle("hidden", !other);
+    $("work_group_other").disabled = !other;
+  }
+  function syncHolder() {
+    const active = $("has_holder").checked;
+    $("holder-fields").classList.toggle("hidden", !active);
+    $("holder-hint").classList.toggle("hidden", active);
+    $("holder-fields").querySelectorAll("input").forEach(i => i.disabled = !active);
+  }
+  function syncAccessories() {
+    const none = $("chk-none").checked;
+    form.querySelectorAll(".chk-item").forEach(i => { i.disabled = none; if (none) i.checked = false; });
+    $("accessories_other").disabled = none;
+    $("accessories-other-wrap").classList.toggle("hidden", none);
+  }
+  $("laptop_status").addEventListener("change", syncOwnership);
+  $("work_group").addEventListener("change", syncWorkGroup);
+  $("has_holder").addEventListener("change", syncHolder);
+  $("chk-none").addEventListener("change", syncAccessories);
+  syncOwnership(); syncWorkGroup(); syncHolder(); syncAccessories();
 
-        const positionEl = document.getElementById("holder_position");
-        const companyEl = document.getElementById("holder_company");
-        const locationEl = document.getElementById("holder_location");
-        [positionEl, companyEl, locationEl].forEach(clearInvalid);
-        if (!positionEl.value.trim()) {
-          flagInvalid(positionEl);
-          alert("Jabatan wajib diisi.");
-          return;
-        }
-        if (!companyEl.value.trim()) {
-          flagInvalid(companyEl);
-          alert("Perusahaan wajib diisi.");
-          return;
-        }
-        if (!locationEl.value.trim()) {
-          flagInvalid(locationEl);
-          alert("Lokasi penempatan wajib diisi.");
-          return;
-        }
-        if (!radioVal("laptop_status")) {
-          alert("Status kepemilikan laptop wajib dipilih.");
-          return;
-        }
-        if (!radioVal("physical_condition")) {
-          alert("Kondisi fisik laptop wajib dipilih.");
-          return;
-        }
+  function getAccessories() {
+    if ($("chk-none").checked) return "Tidak ada";
+    const items = [...form.querySelectorAll(".chk-item:checked")].map(i => i.value);
+    if (value("accessories_other")) items.push(value("accessories_other"));
+    return items.join(", ");
+  }
+  function clearError() {
+    $("form-error").classList.add("hidden");
+    form.querySelectorAll('[aria-invalid="true"]').forEach(i => {
+      i.removeAttribute("aria-invalid"); i.classList.remove("border-rose-500", "ring-2", "ring-rose-200");
+    });
+  }
+  function showError(message, input) {
+    $("form-error").textContent = message;
+    $("form-error").classList.remove("hidden");
+    if (input) {
+      input.setAttribute("aria-invalid", "true");
+      input.classList.add("border-rose-500", "ring-2", "ring-rose-200");
+      input.focus({preventScroll:true}); input.scrollIntoView({behavior:"smooth",block:"center"});
+      // Browser-native feedback beside the field, plus the summary at the bottom.
+      input.setCustomValidity(message); input.reportValidity(); input.setCustomValidity("");
+    } else { $("form-error").focus(); }
+  }
+  form.addEventListener("input", e => {
+    if (e.target.getAttribute("aria-invalid") === "true") clearError();
+  });
+  let busy = false;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault(); if (busy) return; clearError();
+    const required = {device_type:"Pilih jenis perangkat.", laptop_status:"Pilih kepemilikan.", asset_company:"Isi nama perusahaan.", asset_status:"Pilih status aset."};
+    for (const [id,message] of Object.entries(required)) {
+      if (!value(id)) { showError(message, $(id)); return; }
+    }
+    if (value("purchase_year") && !$("purchase_year").checkValidity()) {
+      showError("Masukkan tahun pembelian yang valid (1900–2100).", $("purchase_year")); return;
+    }
+    const assigned = $("has_holder").checked;
+    const payload = {
+      device_type: value("device_type"),
+      asset_no: value("asset_no"),
+      laptop_status: value("laptop_status"),
+      asset_company: value("asset_company"),
+      asset_location: value("asset_location"),
+      asset_status: value("asset_status"),
+      physical_condition: value("physical_condition"),
+      purchase_year: value("purchase_year"),
+      work_group: value("work_group"),
+      work_group_other: value("work_group") === "other" ? value("work_group_other") : "",
+      accessories: getAccessories(),
+      issues: value("issues"),
+      holder_name: assigned ? value("holder_name") : "",
+      holder_position: assigned ? value("holder_position") : "",
+      holder_company: assigned ? value("holder_company") : "",
+      holder_location: assigned ? value("holder_location") : "",
+      assigned_at: assigned ? value("assigned_at") : ""
+    };
+    specs.forEach(i => { if (i.value.trim()) payload[i.name] = i.value.trim(); });
+    const os = (payload.os || "").toLowerCase();
+    payload.source = !hasAuto ? "manual" : os.includes("windows") ? "windows_script" : /mac|darwin/.test(os) ? "mac_script" : os.includes("linux") ? "linux_script" : "manual";
+    busy = true; $("btn-kirim").disabled = true; $("kirim-spinner").classList.remove("hidden"); $("kirim-text").textContent = "Menyimpan…";
+    try {
+      const res = await fetch(root + "/api/submit", {method:"POST", headers:{"Content-Type":"application/json", "X-Submit-Token":SUBMIT_TOKEN}, body:JSON.stringify(payload)});
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || "HTTP " + res.status);
+      showSuccess(data, Boolean(payload.work_group));
+    } catch (err) {
+      showError("Aset gagal disimpan. " + err.message);
+      busy = false; $("btn-kirim").disabled = false; $("kirim-spinner").classList.add("hidden"); $("kirim-text").textContent = "Simpan Aset";
+    }
+  });
 
-        const payload = {
-          holder_name: nameEl.value.trim(),
-          work_group: groupEl.value,
-          work_group_other: otherEl.value.trim(),
-          holder_position: document
-            .getElementById("holder_position")
-            .value.trim(),
-          holder_company: document
-            .getElementById("holder_company")
-            .value.trim(),
-          holder_location: document
-            .getElementById("holder_location")
-            .value.trim(),
-          asset_no: document.getElementById("asset_no").value.trim(),
-          laptop_status: radioVal("laptop_status"),
-          physical_condition: radioVal("physical_condition"),
-          accessories: getAccessories(),
-          purchase_year: document.getElementById("purchase_year").value.trim(),
-          issues: document.getElementById("issues").value.trim() || "Tidak ada",
-        };
-        document.querySelectorAll("input[data-spec]").forEach((i) => {
-          if (i.value.trim() !== "") payload[i.name] = i.value.trim();
-        });
-        const hasAuto = [...document.querySelectorAll("input[data-spec]")].some(
-          (i) => i.hasAttribute("readonly"),
-        );
-        if (hasAuto) {
-          const os = (payload.os || "").toLowerCase();
-          payload.source = os.includes("windows")
-            ? "windows_script"
-            : os.includes("mac") || os.includes("darwin")
-              ? "mac_script"
-              : os.includes("linux")
-                ? "linux_script"
-                : "manual";
-        } else {
-          payload.source = "manual";
-        }
+  // Warna badge per-tone insight.
+  const TONE = {
+    good: { dot: "bg-emerald-500", text: "text-emerald-700", chip: "bg-emerald-50 border-emerald-100" },
+    warn: { dot: "bg-amber-500", text: "text-amber-700", chip: "bg-amber-50 border-amber-100" },
+    bad: { dot: "bg-rose-500", text: "text-rose-700", chip: "bg-rose-50 border-rose-100" },
+    neutral: { dot: "bg-slate-400", text: "text-slate-600", chip: "bg-slate-50 border-slate-200" },
+  };
+  const HEADLINE_BG = {
+    good: "bg-emerald-50 border-emerald-200 text-emerald-800",
+    warn: "bg-amber-50 border-amber-200 text-amber-800",
+    bad: "bg-rose-50 border-rose-200 text-rose-800",
+    neutral: "bg-slate-50 border-slate-200 text-slate-700",
+  };
 
-        btn.disabled = true;
-        spinner.classList.remove("hidden");
-        icon.classList.add("hidden");
-        txt.innerText = "Mengirim...";
-        try {
-          const res = await fetch("{{ request.script_root }}/api/submit", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "X-Submit-Token": SUBMIT_TOKEN,
-            },
-            body: JSON.stringify(payload),
-          });
-          const data = await res.json();
-          if (!res.ok || !data.ok)
-            throw new Error(data.error || "HTTP " + res.status);
-          showSuccess(data);
-        } catch (err) {
-          alert("Gagal mengirim data:\n" + err.message);
-          btn.disabled = false;
-          spinner.classList.add("hidden");
-          icon.classList.remove("hidden");
-          txt.innerText = "Kirim Data";
-        }
-      }
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+  }
 
-      // Warna badge per-tone insight.
-      const TONE = {
-        good: { dot: "bg-emerald-500", text: "text-emerald-700", chip: "bg-emerald-50 border-emerald-100" },
-        warn: { dot: "bg-amber-500", text: "text-amber-700", chip: "bg-amber-50 border-amber-100" },
-        bad: { dot: "bg-rose-500", text: "text-rose-700", chip: "bg-rose-50 border-rose-100" },
-        neutral: { dot: "bg-slate-400", text: "text-slate-600", chip: "bg-slate-50 border-slate-200" },
-      };
-      const HEADLINE_BG = {
-        good: "bg-emerald-50 border-emerald-200 text-emerald-800",
-        warn: "bg-amber-50 border-amber-200 text-amber-800",
-        bad: "bg-rose-50 border-rose-200 text-rose-800",
-        neutral: "bg-slate-50 border-slate-200 text-slate-700",
-      };
+  function showSuccess(data, hasWorkGroup) {
+    const prof = data.profile;
+    const wg = data.work_group;
+    const wgLabel = wg === "other" ? "Lainnya" : (WORK_GROUP_LABEL[wg] || wg || "");
+    const ins = data.insights || {};
+    const tone = Object.hasOwn(HEADLINE_BG, ins.tone) ? ins.tone : "neutral";
 
-      function showSuccess(data) {
-        const prof = data.profile;
-        const wg = data.work_group;
-        const wgLabel = wg === "other" ? "Lainnya" : (WORK_GROUP_LABEL[wg] || wg || "");
-        const ruPct = data.ram_usage_pct;
-        const ins = data.insights || {};
-        const tone = ins.tone || "neutral";
+    let html = "";
 
-        let html = "";
+    const hasScore = hasWorkGroup && data.score_total != null && Boolean(data.status);
+    if (hasScore) {
+    // Verdict headline
+    if (ins.verdict) {
+      html += `<div class="rounded-xl border ${HEADLINE_BG[tone] || HEADLINE_BG.neutral} p-3 mb-4 text-sm font-semibold">${escapeHtml(ins.verdict)}</div>`;
+    }
 
-        // Verdict headline
-        if (ins.verdict) {
-          html += `<div class="rounded-xl border ${HEADLINE_BG[tone]} p-3 mb-4 text-sm font-semibold">${ins.verdict}</div>`;
-        }
+    // Skor + komponen
+    html += `<div class="flex flex-col sm:flex-row sm:items-end gap-4 mb-3">
+      <div class="flex items-center gap-3">
+        <div class="text-4xl font-extrabold text-indigo-600">${escapeHtml(data.score_total)}</div>
+        <div>
+          <div class="text-xs text-slate-400">Skor Kelayakan</div>
+          <div class="font-bold text-lg text-slate-800">${escapeHtml(STATUS_LABEL[data.status] || data.status)}</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-4 text-sm pb-0.5">
+        <div><div class="text-xs text-slate-400">Spesifikasi</div><div class="font-bold">${escapeHtml(data.score_spec)}</div></div>
+        <div><div class="text-xs text-slate-400">Beban</div><div class="font-bold">${escapeHtml(data.score_load)}</div></div>
+        ${data.eol_year ? `<div><div class="text-xs text-slate-400">Est. Penggantian</div><div class="font-bold">${escapeHtml(data.eol_year)}</div></div>` : ""}
+      </div>
+    </div>`;
 
-        // Skor + komponen
-        html += `<div class="flex items-end gap-5 mb-3">
-          <div class="flex items-center gap-3">
-            <div class="text-4xl font-extrabold text-indigo-600">${data.score_total}</div>
-            <div>
-              <div class="text-xs text-slate-400">Skor Kelayakan</div>
-              <div class="font-bold text-lg text-slate-800">${STATUS_LABEL[data.status] || data.status}</div>
-            </div>
-          </div>
-          <div class="flex gap-4 text-sm pb-0.5">
-            <div><div class="text-xs text-slate-400">Spek</div><div class="font-bold">${data.score_spec}</div></div>
-            <div><div class="text-xs text-slate-400">Beban</div><div class="font-bold">${data.score_load}</div></div>
-            ${data.eol_year ? `<div><div class="text-xs text-slate-400">Est. Pensiun</div><div class="font-bold">${data.eol_year}</div></div>` : ""}
-          </div>
-        </div>`;
+    // Standar skor
+    html += `<div class="flex gap-1.5 flex-wrap mb-4">
+      <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-semibold">≥70 Layak</span>
+      <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-semibold">45–69 Peningkatan</span>
+      <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-xs font-semibold">≤44 Penggantian</span>
+    </div>`;
 
-        // Standar skor
-        html += `<div class="flex gap-1.5 flex-wrap mb-4">
-          <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-xs font-semibold">≥70 Layak</span>
-          <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 text-xs font-semibold">45–69 Upgrade</span>
-          <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100 text-xs font-semibold">≤44 Ganti</span>
-        </div>`;
+    // Insight per komponen
+    if (ins.components && ins.components.length) {
+      html += `<div class="border-t border-slate-200 pt-3 mb-3">
+        <div class="text-xs text-slate-400 font-semibold mb-2">Penjelasan</div>
+        <ul class="space-y-1.5">
+          ${ins.components.map((c) => {
+            const t = Object.hasOwn(TONE, c.tone) ? TONE[c.tone] : TONE.neutral;
+            return `<li class="flex gap-2 items-start text-xs">
+              <span class="w-1.5 h-1.5 rounded-full ${t.dot} mt-1.5 shrink-0"></span>
+              <span><span class="font-semibold ${t.text}">${escapeHtml(c.label)}:</span> <span class="text-slate-600">${escapeHtml(c.text)}</span></span>
+            </li>`;
+          }).join("")}
+        </ul>
+      </div>`;
+    }
 
-        // Insight per komponen
-        if (ins.components && ins.components.length) {
-          html += `<div class="border-t border-slate-200 pt-3 mb-3">
-            <div class="text-xs text-slate-400 font-semibold mb-2">Penjelasan</div>
-            <ul class="space-y-1.5">
-              ${ins.components.map((c) => {
-                const t = TONE[c.tone] || TONE.neutral;
-                return `<li class="flex gap-2 items-start text-xs">
-                  <span class="w-1.5 h-1.5 rounded-full ${t.dot} mt-1.5 shrink-0"></span>
-                  <span><span class="font-semibold ${t.text}">${c.label}:</span> <span class="text-slate-600">${c.text}</span></span>
-                </li>`;
-              }).join("")}
-            </ul>
-          </div>`;
-        }
+    // Rekomendasi
+    if (ins.recommendations && ins.recommendations.length) {
+      html += `<div class="border-t border-slate-200 pt-3 mb-3">
+        <div class="text-xs text-slate-400 font-semibold mb-2">Rekomendasi</div>
+        <ul class="text-xs text-slate-700 space-y-1">
+          ${ins.recommendations.map((r) => `<li class="flex gap-1.5 items-start"><span class="text-indigo-500 mt-0.5 shrink-0">→</span><span>${escapeHtml(r)}</span></li>`).join("")}
+        </ul>
+      </div>`;
+    }
+    if (ins.eol_text) {
+      html += `<div class="text-xs text-slate-500 mb-3">${escapeHtml(ins.eol_text)}</div>`;
+    }
 
-        // Rekomendasi
-        if (ins.recommendations && ins.recommendations.length) {
-          html += `<div class="border-t border-slate-200 pt-3 mb-3">
-            <div class="text-xs text-slate-400 font-semibold mb-2">Rekomendasi</div>
-            <ul class="text-xs text-slate-700 space-y-1">
-              ${ins.recommendations.map((r) => `<li class="flex gap-1.5 items-start"><span class="text-indigo-500 mt-0.5 shrink-0">→</span><span>${r}</span></li>`).join("")}
-            </ul>
-          </div>`;
-        }
-        if (ins.eol_text) {
-          html += `<div class="text-xs text-slate-500 mb-3">${ins.eol_text}</div>`;
-        }
+    // Parameter kelompok + pemakaian RAM
+    if (prof && wg && wg !== "other") {
+      html += `<div class="bg-white border border-slate-200 rounded-lg p-3 mb-1 text-xs">
+        <div class="font-semibold text-slate-600 mb-1.5">Standar kebutuhan: ${escapeHtml(wgLabel)}</div>
+        <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-500">
+          <div>CPU minimum: <span class="font-semibold text-slate-700">${escapeHtml(prof.cpu_floor)}</span> PM</div>
+          <div>CPU ideal: <span class="font-semibold text-slate-700">${escapeHtml(prof.cpu_ideal)}</span> PM</div>
+          <div>RAM minimum: <span class="font-semibold text-slate-700">${escapeHtml(prof.ram_min)} GB</span></div>
+          <div>RAM ideal: <span class="font-semibold text-slate-700">${escapeHtml(prof.ram_ideal)} GB</span></div>
+        </div>
+      </div>`;
+    }
 
-        // Parameter kelompok + pemakaian RAM
-        if (prof && wg && wg !== "other") {
-          html += `<div class="bg-white border border-slate-200 rounded-lg p-3 mb-1 text-xs">
-            <div class="font-semibold text-slate-600 mb-1.5">Parameter kelompok: ${wgLabel}</div>
-            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-500">
-              <div>CPU min: <span class="font-semibold text-slate-700">${prof.cpu_floor}</span> PM</div>
-              <div>CPU ideal: <span class="font-semibold text-slate-700">${prof.cpu_ideal}</span> PM</div>
-              <div>RAM min: <span class="font-semibold text-slate-700">${prof.ram_min} GB</span></div>
-              <div>RAM ideal: <span class="font-semibold text-slate-700">${prof.ram_ideal} GB</span></div>
-            </div>
-          </div>`;
-        }
+    } else {
+      html = `<p class="text-sm font-medium text-slate-700">Kelayakan belum dinilai</p><p class="mt-1 text-xs text-slate-500">Penilaian dapat dilakukan jika kategori kebutuhan kerja dan data yang diperlukan tersedia.</p>`;
+    }
+    document.getElementById("hasil-skor").innerHTML = html;
 
-        document.getElementById("hasil-skor").innerHTML = html;
+    // Tautan laporan perangkat (route lama dipertahankan).
+    if (data.device_id) {
+      document.getElementById("link-laporan").href =
+        root + "/laptop/" + encodeURIComponent(data.device_id);
+      document.getElementById("link-laporan-wrap").classList.remove("hidden");
+    }
 
-        // Tombol "Lihat & Cetak Laporan" -> halaman publik laptop.
-        if (data.device_id) {
-          document.getElementById("link-laporan").href =
-            "{{ request.script_root }}/laptop/" + data.device_id;
-          document.getElementById("link-laporan-wrap").classList.remove("hidden");
-        }
-
-        document.getElementById("form-wrap").classList.add("hidden");
-        document.getElementById("section-sukses").classList.remove("hidden");
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-    </script>
+    document.getElementById("form-wrap").classList.add("hidden");
+    document.getElementById("section-sukses").classList.remove("hidden");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+</script>
 {% endblock %}

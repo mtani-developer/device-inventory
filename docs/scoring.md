@@ -39,6 +39,10 @@ Untuk tiap laptop (submission terbaru):
 - **Status** — `Layak` / `Upgrade` / `Ganti` (+ daftar alasan).
 - **Estimasi Tahun Pensiun** (EOL year).
 
+**Belum dinilai (sejak 2026-12):** bila `work_group` kosong (kategori kebutuhan kerja
+opsional di form), SEMUA keluaran di atas = `NULL` dan UI menampilkan "Belum dinilai".
+`cpu_passmark` tetap di-cache. Admin mengisi kategori → skor dihitung saat simpan.
+
 ---
 
 ## 1. Profil kebutuhan per kelompok kerja
@@ -237,8 +241,8 @@ memengaruhi skor/status):
 eol_year = purchase_year + 5
 ```
 - Bila `purchase_year` kosong → EOL tidak dihitung (tampilkan "—", minta lengkapi).
-- **Laptop personal** (`laptop_status = personal`) → `eol_year = NULL` (aset pribadi
-  tak disusutkan perusahaan).
+- **Laptop personal / sewa** (`laptop_status IN (personal, rental)`) → `eol_year = NULL`
+  (bukan aset yang disusutkan perusahaan). Sewa juga ikut dikunci dari rotasi (§10).
 - Bila `status = Ganti` atau `eol_year <= tahun_sekarang` → tampilkan
   **"Sudah waktunya diganti"**.
 - `tahun_sekarang` diambil dari server saat scoring (jangan hardcode).

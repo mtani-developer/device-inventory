@@ -12,8 +12,11 @@
 #
 # Auth: 1 password bersama (env ADMIN_PASSWORD) + Flask session. Tanpa tabel user.
 
+import hmac
 import io
 import json
+import threading
+import time
 from datetime import datetime
 from functools import wraps
 
@@ -22,8 +25,10 @@ from flask import (Blueprint, Response, current_app, flash, redirect,
 
 import db
 import scoring_config
+import labels
 from scoring import (build_insights, cpu_passmark, get_profiles,
-                     score_submission, suggest_placement, PASSMARK_PER_THREAD)
+                     score_fields, score_submission, suggest_placement,
+                     PASSMARK_PER_THREAD)
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -66,17 +71,60 @@ def _parse_reasons(raw):
 # ---------------------------------------------------------------------------
 # Auth
 # ---------------------------------------------------------------------------
+# Batas tebak password per IP: maks LOGIN_MAX_FAILS gagal dalam LOGIN_WINDOW_SEC,
+# lalu ditolak (429) sampai percobaan tertua keluar dari jendela waktu.
+# Disimpan di memori proses: dengan gunicorn N worker, batas efektif <= N x
+# LOGIN_MAX_FAILS per jendela — tetap memperlambat brute-force secara drastis.
+# IP asli diambil dari request.remote_addr (ProxyFix membaca X-Forwarded-For nginx).
+LOGIN_MAX_FAILS = 5
+LOGIN_WINDOW_SEC = 15 * 60
+_login_fails = {}  # ip -> [timestamp gagal, ...]
+_login_lock = threading.Lock()
+
+
+def _recent_fails(ip, now):
+    """Daftar timestamp gagal `ip` yang masih dalam jendela (sekalian prune)."""
+    fails = [t for t in _login_fails.get(ip, []) if now - t < LOGIN_WINDOW_SEC]
+    if fails:
+        _login_fails[ip] = fails
+    else:
+        _login_fails.pop(ip, None)
+    return fails
+
+
+def _password_ok(given):
+    expected = current_app.config["ADMIN_PASSWORD"] or ""
+    return hmac.compare_digest((given or "").encode("utf-8"), expected.encode("utf-8"))
+
+
 @admin_bp.route("/login", methods=["GET", "POST"])
 def login():
     error = None
     if request.method == "POST":
-        if request.form.get("password") == current_app.config["ADMIN_PASSWORD"]:
+        ip = request.remote_addr or "?"
+        now = time.time()
+        with _login_lock:
+            fails = _recent_fails(ip, now)
+            if len(fails) >= LOGIN_MAX_FAILS:
+                wait_min = max(1, int((LOGIN_WINDOW_SEC - (now - fails[0])) // 60) + 1)
+                error = ("Terlalu banyak percobaan login. "
+                         f"Coba lagi dalam {wait_min} menit.")
+                return render_template("admin/login.html", error=error), 429
+
+        if _password_ok(request.form.get("password")):
+            with _login_lock:
+                _login_fails.pop(ip, None)
+            session.clear()
             session["admin"] = True
             nxt = request.args.get("next") or ""
-            # Hanya izinkan path lokal (cegah open-redirect ke domain luar).
-            if not nxt.startswith("/") or nxt.startswith("//"):
+            # Hanya izinkan path lokal (cegah open-redirect ke domain luar;
+            # "/\evil.com" dinormalisasi browser jadi "//evil.com").
+            if not nxt.startswith("/") or nxt.startswith("//") or nxt.startswith("/\\"):
                 nxt = url_for("admin.dashboard")
             return redirect(nxt)
+
+        with _login_lock:
+            _login_fails.setdefault(ip, []).append(now)
         error = "Password salah."
     return render_template("admin/login.html", error=error)
 
@@ -104,6 +152,7 @@ def dashboard():
     summary = {
         "total": len(rows),
         "per_status": {"eligible": 0, "upgrade": 0, "replace": 0},
+        "unscored": 0,  # belum punya kategori kerja -> belum dinilai
         "per_group": {},
         "per_company": {},
     }
@@ -113,9 +162,11 @@ def dashboard():
         st = r.get("status")
         if st in summary["per_status"]:
             summary["per_status"][st] += 1
+        else:
+            summary["unscored"] += 1
         grp = r.get("work_group") or "-"
         summary["per_group"][grp] = summary["per_group"].get(grp, 0) + 1
-        comp = r.get("holder_company") or "-"
+        comp = r.get("asset_company") or r.get("holder_company") or "-"
         summary["per_company"][comp] = summary["per_company"].get(comp, 0) + 1
         # Hitung masalah umum dari komponen insight.
         if st in ("upgrade", "replace"):
@@ -139,7 +190,8 @@ def dashboard():
         def match(r):
             hay = " ".join(str(r.get(k) or "") for k in (
                 "holder_name", "serial_number", "device_serial", "device_brand",
-                "device_model", "work_group", "holder_company", "asset_no"))
+                "device_model", "work_group", "holder_company", "asset_no",
+                "asset_company", "asset_location", "device_type"))
             return q in hay.lower()
         rows = [r for r in rows if match(r)]
 
@@ -438,23 +490,31 @@ def employee_detail(employee_id):
 # EDIT submission (admin-only) + Hitung ulang skor (per laptop & massal)
 # ---------------------------------------------------------------------------
 # Kolom yang boleh diedit admin, dikelompokkan untuk render form (label, kind).
-# kind: "text" | "number" | "textarea" | "group" | list[(value,label)] (select)
-_LAPTOP_STATUS_OPTS = [("", "—"), ("office_inventory", "Inventaris Kantor"),
-                       ("personal", "Milik Pribadi")]
-_PHYS_OPTS = [("", "—"), ("good", "Baik"), ("fair", "Cukup"), ("poor", "Kurang")]
+# kind: "text" | "number" | "date" | "textarea" | "group" | list[(value,label)] (select)
+_LAPTOP_STATUS_OPTS = [("", "—")] + labels.options(labels.OWNERSHIP)
+_PHYS_OPTS = [("", "—")] + labels.options(labels.CONDITION)
+_DEVICE_TYPE_OPTS = [("", "—")] + labels.options(labels.DEVICE_TYPE)
+_ASSET_STATUS_OPTS = [("", "—")] + labels.options(labels.ASSET_STATUS)
 _YESNO_OPTS = [("", "Tak diketahui"), ("1", "Ya"), ("0", "Tidak")]
 
 EDIT_SECTIONS = [
-    ("Pemegang & Penempatan", [
+    ("Informasi Aset", [
+        ("device_type", "Jenis Perangkat", _DEVICE_TYPE_OPTS),
+        ("laptop_status", "Kepemilikan", _LAPTOP_STATUS_OPTS),
+        ("asset_company", "Perusahaan Aset", "text"),
+        ("asset_location", "Lokasi Aset", "text"),
+        ("asset_status", "Status Aset", _ASSET_STATUS_OPTS),
+        ("work_group", "Kategori Kebutuhan Kerja", "group"),
+        ("work_group_other", "Kategori (bila Lainnya)", "text"),
+    ]),
+    ("Pengguna Aset", [
         ("holder_name", "Nama", "text"),
         ("holder_position", "Jabatan", "text"),
         ("holder_company", "Perusahaan", "text"),
         ("holder_location", "Lokasi/Cabang", "text"),
-        ("work_group", "Kelompok Kerja", "group"),
-        ("work_group_other", "Kelompok (bila Lainnya)", "text"),
-        ("laptop_status", "Status Kepemilikan", _LAPTOP_STATUS_OPTS),
+        ("assigned_at", "Tanggal Penyerahan", "date"),
     ]),
-    ("Identitas Aset", [
+    ("Identitas Perangkat", [
         ("serial_number", "Nomor Seri", "text"),
         ("asset_no", "No. Aset", "text"),
         ("hostname", "Hostname", "text"),
@@ -530,6 +590,14 @@ def _to_float(v):
         return None
 
 
+def _valid_date(v):
+    try:
+        datetime.strptime(str(v), "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
+
+
 def _rescore_fields(sub):
     """Hitung ulang skor untuk dict `sub` (kolom DB) -> dict kolom skor utk update.
 
@@ -539,18 +607,8 @@ def _rescore_fields(sub):
     ikut MEMPERBAIKI baris lama yang skornya menggelembung akibat pencocokan lama.
     Bila model tak dikenali -> estimasi kasar dari thread/core (§6).
     """
-    s = dict(sub)
-    pm, est = cpu_passmark(s.get("cpu_model"))
-    if est:
-        threads = _to_int(s.get("cpu_threads")) or _to_int(s.get("cpu_cores"))
-        pm = int(round(threads * PASSMARK_PER_THREAD)) if threads else 0
-    s["cpu_passmark"] = pm
-    s["cpu_estimated"] = est
-    result = score_submission(s, current_year=datetime.now().year)
-    out = dict(result)
-    out["status_reasons"] = json.dumps(result["status_reasons"], ensure_ascii=False)
-    out["cpu_passmark"] = pm
-    return out
+    # Tanpa work_group -> belum dinilai (kolom skor None). Lihat scoring.score_fields.
+    return score_fields(sub, current_year=datetime.now().year)
 
 
 @admin_bp.route("/submission/<int:submission_id>/edit", methods=["GET", "POST"])
@@ -582,8 +640,9 @@ def edit_submission(submission_id):
             return redirect(url_for("admin.edit_submission", submission_id=submission_id))
         if wg != "other":
             data["work_group_other"] = None
-        if not (data.get("holder_name") or "").strip():
-            flash("Nama pemegang wajib diisi.", "error")
+        # Pemegang & kategori opsional (aset boleh tanpa pengguna / belum dinilai).
+        if data.get("assigned_at") and not _valid_date(data["assigned_at"]):
+            flash("Tanggal penyerahan tidak valid.", "error")
             return redirect(url_for("admin.edit_submission", submission_id=submission_id))
 
         # Gabung data lama + perubahan, lalu hitung ulang skor.
@@ -651,6 +710,16 @@ def bulk_placement():
     location = (request.form.get("set_holder_location") or "").strip()
     if location:
         changes["holder_location"] = location
+    for key in ("asset_company", "asset_location"):
+        val = (request.form.get("set_" + key) or "").strip()
+        if val:
+            changes[key] = val
+    asset_status = (request.form.get("set_asset_status") or "").strip()
+    if asset_status:
+        if asset_status not in labels.ASSET_STATUS:
+            flash("Status aset tidak valid.", "error")
+            return redirect(url_for("admin.dashboard"))
+        changes["asset_status"] = asset_status
 
     if not changes:
         flash("Tidak ada field penempatan yang diisi untuk diubah.", "error")
@@ -670,7 +739,10 @@ def bulk_placement():
     fields_txt = ", ".join(
         lbl for key, lbl in (("work_group", "kelompok"),
                              ("holder_company", "perusahaan"),
-                             ("holder_location", "lokasi"))
+                             ("holder_location", "lokasi"),
+                             ("asset_company", "perusahaan aset"),
+                             ("asset_location", "lokasi aset"),
+                             ("asset_status", "status aset"))
         if key in changes)
     flash(f"Penempatan ({fields_txt}) diperbarui untuk {n} laptop & skor dihitung ulang.", "ok")
     return redirect(url_for("admin.dashboard"))

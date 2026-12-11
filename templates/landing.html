@@ -1,216 +1,262 @@
-{% extends "base_public.html" %}
-{% block title %}Pendataan &amp; Uji Kelayakan Laptop — MTani{% endblock %}
-{% block content %}
-    <div class="container mx-auto px-4 py-12 max-w-3xl">
-      <!-- Hero / konteks -->
-      <div class="text-center mb-10">
-        <span
-          class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 mb-4"
-        >
-          {{ icon('desktop', 'w-7 h-7') }}
-        </span>
-        <h1 class="text-3xl font-extrabold text-slate-900">
-          Pendataan & Uji Kelayakan Laptop
-        </h1>
-        <p class="text-slate-500 mt-3 max-w-xl mx-auto leading-relaxed">
-          Tim IT MTani sedang melakukan pendataan kondisi laptop seluruh
-          karyawan untuk menilai kelayakan perangkat terhadap kebutuhan kerja,
-          serta menentukan prioritas pengadaan atau penggantian laptop.
-          Pengisian hanya membutuhkan beberapa menit.
-        </p>
-      </div>
+{% extends "base_public.html" %} {% block title %}Pendataan Perangkat IT — M
+Group{% endblock %} {% block content %}
+<div class="container mx-auto max-w-3xl px-4 py-8 md:py-12">
+  <!-- Informasi sistem -->
+  <header class="mb-8">
+    <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
+      Pendataan Perangkat IT
+    </h1>
 
-      <!-- Langkah -->
-      <div
-        class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 md:p-8 mb-6"
-      >
-        <h2
-          class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-5"
-        >
-          Cara mengisi
-        </h2>
-        <ol class="space-y-5">
-          <li class="flex gap-4">
-            <span
-              class="shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 font-bold text-sm"
-              >1</span
-            >
-            <div>
-              <p class="font-semibold text-slate-800">
-                Unduh aplikasi cek spesifikasi
-              </p>
-              <p class="text-sm text-slate-500">
-                Pilih aplikasi sesuai sistem operasi laptop Anda melalui tombol
-                di bawah. Aplikasi ini tidak perlu diinstal.
-              </p>
-            </div>
-          </li>
-          <li class="flex gap-4">
-            <span
-              class="shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 font-bold text-sm"
-              >2</span
-            >
-            <div>
-              <p class="font-semibold text-slate-800">Jalankan aplikasi</p>
-              <p class="text-sm text-slate-500">
-                <span class="font-semibold text-slate-700">Windows &amp; Mac:</span>
-                cukup klik dua kali file yang sudah diunduh.
-                <span class="font-semibold text-slate-700">Linux:</span>
-                salin perintah di bawah ke Terminal lalu tekan Enter.
-                Spesifikasi laptop akan terdeteksi secara otomatis.
-              </p>
-            </div>
-          </li>
-          <li class="flex gap-4">
-            <span
-              class="shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 font-bold text-sm"
-              >3</span
-            >
-            <div>
-              <p class="font-semibold text-slate-800">
-                Browser akan terbuka otomatis
-              </p>
-              <p class="text-sm text-slate-500">
-                Setelah aplikasi dijalankan, Anda akan diarahkan ke form
-                pendataan dengan data spesifikasi laptop yang sudah terisi
-                otomatis.
-              </p>
-            </div>
-          </li>
-          <li class="flex gap-4">
-            <span
-              class="shrink-0 flex items-center justify-center w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 font-bold text-sm"
-              >4</span
-            >
-            <div>
-              <p class="font-semibold text-slate-800">
-                Lengkapi data dan kirim form
-              </p>
-              <p class="text-sm text-slate-500">
-                Lengkapi data diri, informasi aset, dan kondisi laptop, lalu
-                klik Kirim. Skor kelayakan laptop akan langsung ditampilkan
-                setelah form dikirim.
-              </p>
-            </div>
-          </li>
-        </ol>
-      </div>
+    <p class="mt-2 text-sm md:text-base text-slate-500 leading-relaxed">
+      Sistem pendataan spesifikasi dan kondisi perangkat IT, seperti laptop dan
+      komputer desktop, untuk menilai kelayakan perangkat terhadap kebutuhan
+      kerja.
+    </p>
+  </header>
 
-      <!-- Download: Windows & Mac (klik dua kali) -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        <a
-          href="{{ request.script_root }}/dl/windows"
-          class="group bg-white rounded-2xl border border-slate-200 p-6 hover:border-indigo-300 hover:shadow-md transition flex items-center gap-4"
-        >
-          <span
-            class="flex items-center justify-center w-12 h-12 rounded-xl bg-slate-100 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600"
-          >
-            {{ icon('download', 'w-6 h-6', '1.5') }}
-          </span>
-          <div>
-            <p class="font-bold text-slate-800">Unduh untuk Windows</p>
-            <p class="text-xs text-slate-500">Check-Laptop.bat — cukup klik dua kali</p>
-          </div>
-        </a>
-        <a
-          href="{{ request.script_root }}/dl/mac-command"
-          class="group bg-white rounded-2xl border border-slate-200 p-6 hover:border-indigo-300 hover:shadow-md transition flex items-center gap-4"
-        >
-          <span
-            class="flex items-center justify-center w-12 h-12 rounded-xl bg-slate-100 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600"
-          >
-            {{ icon('download', 'w-6 h-6', '1.5') }}
-          </span>
-          <div>
-            <p class="font-bold text-slate-800">Unduh untuk Mac</p>
-            <p class="text-xs text-slate-500">Check-Laptop.zip — ekstrak, lalu klik dua kali</p>
-          </div>
-        </a>
-      </div>
-
-      <!-- Catatan first-run Mac (extract + Gatekeeper) -->
-      <p class="text-xs text-slate-500 mb-5 flex items-start gap-1.5">
-        {{ icon('info-circle', 'w-4 h-4 shrink-0 mt-px text-slate-400') }}
-        <span>Khusus Mac: klik dua kali <span class="font-mono bg-slate-100 px-1 rounded">Check-Laptop.zip</span>
-          untuk mengekstrak, lalu klik dua kali file
-          <span class="font-mono bg-slate-100 px-1 rounded">Check-Laptop.command</span>.
-          Jika muncul peringatan keamanan, klik kanan file tsb →
-          <span class="font-semibold">Open</span> → <span class="font-semibold">Open</span>.</span>
-      </p>
-
-      <!-- Linux: perintah Terminal -->
-      <div class="bg-slate-900 rounded-2xl p-5 mb-6">
-        <div class="flex items-center justify-between mb-3">
-          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Untuk Linux
-          </p>
-          <button
-            type="button"
-            id="btnSalinLinux"
-            onclick="salinPerintahLinux()"
-            class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200 bg-slate-700/70 hover:bg-slate-700 px-3 py-1.5 rounded-lg transition"
-          >
-            {{ icon('clipboard', 'w-4 h-4') }}
-            <span id="btnSalinLinuxLabel">Salin</span>
-          </button>
-        </div>
-        <code
-          id="cmdLinux"
-          class="block text-sm text-emerald-300 font-mono break-all leading-relaxed"
-          >curl -fsSL {{ url_for('public.download_collector', os_name='mac', _external=True) }} | bash</code
-        >
-        <p class="text-xs text-slate-400 mt-3">
-          Buka Terminal (<span class="font-mono">Ctrl</span> +
-          <span class="font-mono">Alt</span> + <span class="font-mono">T</span>),
-          tempel perintah di atas, lalu tekan Enter.
-        </p>
-      </div>
-
-      <!-- Isi manual -->
-      <div class="text-center">
-        <p class="text-sm text-slate-500">
-          Tidak bisa menjalankan aplikasi cek spesifikasi?
-        </p>
-        <a
-          href="{{ request.script_root }}/form"
-          class="inline-flex items-center gap-1.5 mt-1 text-sm font-semibold text-indigo-600 hover:text-indigo-700"
-        >
-          Isi form manual tanpa aplikasi
-          {{ icon('arrow-right', 'w-4 h-4') }}
-        </a>
-      </div>
+  <!-- Panduan penggunaan -->
+  <section class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <div class="px-5 md:px-6 py-4 border-b border-slate-200">
+      <h2 class="font-semibold text-slate-900">Panduan Penggunaan</h2>
     </div>
 
-    <script>
-      function salinPerintahLinux() {
-        var cmd = document.getElementById("cmdLinux").innerText.trim();
-        var label = document.getElementById("btnSalinLinuxLabel");
-        var done = function () {
-          label.textContent = "Tersalin!";
-          setTimeout(function () {
-            label.textContent = "Salin";
-          }, 2000);
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(cmd).then(done, fallbackCopy);
-        } else {
-          fallbackCopy();
-        }
-        function fallbackCopy() {
-          var ta = document.createElement("textarea");
-          ta.value = cmd;
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          try {
-            document.execCommand("copy");
-            done();
-          } catch (e) {
-            /* abaikan: user bisa salin manual */
-          }
-          document.body.removeChild(ta);
-        }
+    <ol class="divide-y divide-slate-100">
+      <!-- Langkah 1 -->
+      <li class="flex items-start gap-3 p-5 md:p-6">
+        <span
+          class="shrink-0 flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 text-slate-600 text-sm font-semibold"
+        >
+          1
+        </span>
+
+        <div class="flex-1 min-w-0">
+          <h3 class="font-semibold text-slate-800">
+            Jalankan pemeriksaan spesifikasi
+          </h3>
+
+          <p class="mt-1 text-sm text-slate-500 leading-relaxed">
+            Pilih metode pemeriksaan sesuai sistem operasi perangkat Anda.
+            Pemeriksaan dapat dilakukan tanpa instalasi.
+          </p>
+
+          <!-- Pilihan sistem operasi -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+            <!-- Windows -->
+            <div class="flex flex-col border border-slate-200 rounded-xl p-4">
+              <div class="flex items-center gap-2 mb-2 text-slate-700">
+                {{ icon('desktop', 'w-5 h-5') }}
+                <h4 class="font-semibold text-sm">Windows</h4>
+              </div>
+
+              <p class="text-sm text-slate-500 leading-relaxed mb-4">
+                Unduh file pemeriksaan, lalu klik dua kali file
+                <span class="font-medium text-slate-600">Check-Laptop.bat</span>
+                untuk menjalankannya.
+              </p>
+
+              <a
+                href="{{ request.script_root }}/dl/windows"
+                class="mt-auto inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-600 transition"
+              >
+                {{ icon('download', 'w-4 h-4') }} Unduh untuk Windows
+              </a>
+            </div>
+
+            <!-- macOS -->
+            <div class="flex flex-col border border-slate-200 rounded-xl p-4">
+              <div class="flex items-center gap-2 mb-2 text-slate-700">
+                {{ icon('desktop', 'w-5 h-5') }}
+                <h4 class="font-semibold text-sm">macOS</h4>
+              </div>
+
+              <p class="text-sm text-slate-500 leading-relaxed mb-4">
+                Unduh dan ekstrak file ZIP, lalu jalankan file
+                <span class="font-medium text-slate-600"
+                  >Check-Laptop.command</span
+                >.
+              </p>
+
+              <a
+                href="{{ request.script_root }}/dl/mac-command"
+                class="mt-auto inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-600 transition"
+              >
+                {{ icon('download', 'w-4 h-4') }} Unduh untuk macOS
+              </a>
+            </div>
+          </div>
+
+          <!-- Linux -->
+          <div class="mt-3 border border-slate-200 rounded-xl p-4">
+            <div class="flex items-center gap-2 text-slate-700">
+              {{ icon('desktop', 'w-5 h-5') }}
+              <h4 class="text-sm font-semibold">Linux</h4>
+            </div>
+
+            <p class="mt-2 mb-3 text-sm text-slate-500 leading-relaxed">
+              Buka Terminal, salin dan tempel perintah berikut, lalu tekan
+              Enter.
+            </p>
+
+            <div class="flex items-start gap-3 bg-slate-900 rounded-lg p-3">
+              <code
+                id="cmdLinux"
+                class="flex-1 min-w-0 text-xs text-slate-200 font-mono break-all leading-relaxed"
+                >curl -fsSL {{ url_for('public.download_collector',
+                os_name='mac', _external=True) }} | bash</code
+              >
+
+              <button
+                type="button"
+                id="btnSalinLinux"
+                onclick="salinPerintahLinux()"
+                aria-label="Salin perintah Linux"
+                class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-700 hover:bg-slate-600 text-white text-xs font-medium transition"
+              >
+                {{ icon('clipboard', 'w-4 h-4') }}
+                <span id="btnSalinLinuxLabel" aria-live="polite"> Salin </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bantuan macOS -->
+          <details class="mt-4 text-sm text-slate-500">
+            <summary
+              class="cursor-pointer font-medium text-slate-600 hover:text-indigo-600"
+            >
+              Kendala menjalankan pemeriksaan di macOS
+            </summary>
+
+            <div
+              class="mt-3 bg-slate-50 rounded-lg p-4 text-sm leading-relaxed"
+            >
+              <p>
+                Pastikan file
+                <span class="font-medium text-slate-700">
+                  Check-Laptop.zip
+                </span>
+                sudah diekstrak sebelum menjalankan
+                <span class="font-medium text-slate-700">
+                  Check-Laptop.command </span
+                >.
+              </p>
+
+              <p class="mt-2">
+                Jika muncul peringatan keamanan atau file tidak dapat
+                dijalankan, hubungi tim IT untuk mendapatkan bantuan.
+              </p>
+            </div>
+          </details>
+        </div>
+      </li>
+
+      <!-- Langkah 2 -->
+      <li class="flex items-start gap-3 p-5 md:p-6">
+        <span
+          class="shrink-0 flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 text-slate-600 text-sm font-semibold"
+        >
+          2
+        </span>
+
+        <div class="flex-1 min-w-0">
+          <h3 class="font-semibold text-slate-800">
+            Lengkapi formulir pendataan
+          </h3>
+
+          <p class="mt-1 text-sm text-slate-500 leading-relaxed">
+            Formulir akan terbuka secara otomatis setelah pemeriksaan, dengan
+            data spesifikasi perangkat yang sudah terisi. Lengkapi data
+            pengguna, informasi aset, dan kondisi perangkat.
+          </p>
+        </div>
+      </li>
+
+      <!-- Langkah 3 -->
+      <li class="flex items-start gap-3 p-5 md:p-6">
+        <span
+          class="shrink-0 flex items-center justify-center w-7 h-7 rounded-lg bg-slate-100 text-slate-600 text-sm font-semibold"
+        >
+          3
+        </span>
+
+        <div class="flex-1 min-w-0">
+          <h3 class="font-semibold text-slate-800">Kirim dan lihat hasil</h3>
+
+          <p class="mt-1 text-sm text-slate-500 leading-relaxed">
+            Pastikan data sudah sesuai, lalu kirim formulir untuk melihat hasil
+            penilaian kelayakan perangkat.
+          </p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <!-- Alternatif pengisian manual -->
+  <section
+    class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5"
+  >
+    <div>
+      <h2 class="text-sm font-semibold text-slate-800">Pengisian manual</h2>
+
+      <p class="mt-1 text-sm text-slate-500 leading-relaxed">
+        Gunakan metode ini jika pemeriksaan spesifikasi otomatis tidak dapat
+        dijalankan.
+      </p>
+    </div>
+
+    <a
+      href="{{ request.script_root }}/form"
+      class="shrink-0 inline-flex items-center justify-center gap-2 border border-slate-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-600 transition"
+    >
+      Isi formulir manual {{ icon('arrow-right', 'w-4 h-4') }}
+    </a>
+  </section>
+</div>
+
+<script>
+  function salinPerintahLinux() {
+    var cmd = document.getElementById("cmdLinux").innerText.trim();
+    var label = document.getElementById("btnSalinLinuxLabel");
+    var button = document.getElementById("btnSalinLinux");
+
+    function feedback(message) {
+      label.textContent = message;
+      button.disabled = true;
+
+      setTimeout(function () {
+        label.textContent = "Salin";
+        button.disabled = false;
+      }, 2000);
+    }
+
+    function fallbackCopy() {
+      var ta = document.createElement("textarea");
+
+      ta.value = cmd;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+
+      document.body.appendChild(ta);
+      ta.select();
+
+      try {
+        var copied = document.execCommand("copy");
+
+        feedback(copied ? "Tersalin" : "Gagal menyalin");
+      } catch (e) {
+        feedback("Gagal menyalin");
+      } finally {
+        document.body.removeChild(ta);
       }
-    </script>
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(cmd).then(function () {
+        feedback("Tersalin");
+      }, fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  }
+</script>
+
 {% endblock %}

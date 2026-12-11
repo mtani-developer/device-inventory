@@ -189,8 +189,14 @@ _SUBMISSION_COLUMNS = [
     "tpm_version", "secure_boot", "win11_ready", "win11_blockers",
     "physical_condition", "accessories", "purchase_year", "issues",
     "score_spec", "score_load", "score_total", "status", "status_reasons", "eol_year",
+    # migrations/0002 — form "Tambah Aset IT"
+    "device_type", "asset_company", "asset_location", "asset_status", "assigned_at",
 ]
 
+# CATATAN: SCHEMA & definisi di bawah = skema LEGACY (setara migrations/0001).
+# Skema terkini = 0001 + migrasi yoyo berikutnya (mis. 0002: holder/work_group
+# opsional, rental, kolom aset). Jalankan `python migrate.py apply`.
+#
 # Definisi submissions TANPA CHECK pada work_group (untuk rebuild migrasi —
 # kelompok kerja kini DATA-DRIVEN di tabel work_groups, divalidasi di lapisan app).
 # Hanya CHECK work_group yang dilepas; CHECK enum lain (source/status/dll) tetap.
@@ -468,7 +474,8 @@ def _backfill_employees(conn):
     rows = conn.execute(
         """SELECT id, holder_name, holder_company, holder_position, work_group
            FROM submissions
-           WHERE employee_id IS NULL"""
+           WHERE employee_id IS NULL
+             AND TRIM(IFNULL(holder_name, '')) <> ''"""
     ).fetchall()
     for r in rows:
         emp_id = _find_or_create_employee_conn(

@@ -12,15 +12,15 @@ import io
 import json
 import os
 import zipfile
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import (Blueprint, Response, current_app, jsonify, render_template,
                    request)
 
 import db
+import labels
 import scoring_config
-from scoring import (PASSMARK_PER_THREAD, build_insights,
-                     cpu_passmark, get_profiles, score_submission)
+from scoring import build_insights, get_profiles, score_fields
 
 public_bp = Blueprint("public", __name__)
 
@@ -149,16 +149,31 @@ def thank_you():
 
 # ---------------------------------------------------------------------------
 # GET /laptop/<id>  — halaman publik laporan 1 laptop (untuk dibagikan ke
-# pemegang). Read-only, tanpa login. Catatan: ID urut bisa ditebak — data ini
-# bukan rahasia tinggi (lihat docs/architecture.md §Keamanan).
+# pemegang). Read-only, tanpa login. ID urut BISA ditebak (/laptop/1, /2, ...),
+# jadi halaman ini HANYA boleh berisi info perangkat: data pribadi pengguna &
+# keluhan dibuang di server (bukan sekadar disembunyikan di template).
+# Data lengkap tetap ada di halaman admin.
 # ---------------------------------------------------------------------------
+PUBLIC_HIDDEN_FIELDS = (
+    "holder_name", "holder_position", "holder_company", "holder_location",
+    "assigned_at", "employee_id", "issues",
+)
+
+
+def _public_safe(row):
+    """Salinan dict tanpa kolom pribadi (PUBLIC_HIDDEN_FIELDS)."""
+    if not row:
+        return row
+    return {k: v for k, v in dict(row).items() if k not in PUBLIC_HIDDEN_FIELDS}
+
+
 @public_bp.route("/laptop/<int:device_id>")
 def public_detail(device_id):
     data = db.device_with_history(device_id)
-    device = data.get("device")
+    device = _public_safe(data.get("device"))
     if not device:
         return Response("Laptop tidak ditemukan.", status=404)
-    latest = data["submissions"][0] if data["submissions"] else None
+    latest = _public_safe(data["submissions"][0]) if data["submissions"] else None
     insights = build_insights(latest, current_year=datetime.now().year) if latest else None
     reasons = []
     if latest and latest.get("status_reasons"):
@@ -184,16 +199,39 @@ def api_submit():
     if token != current_app.config["SUBMIT_TOKEN"]:
         return jsonify(ok=False, error="Token tidak valid."), 403
 
-    # 2. Field wajib.
-    holder_name = (payload.get("holder_name") or "").strip()
-    work_group = (payload.get("work_group") or "").strip()
-    work_group_other = (payload.get("work_group_other") or "").strip()
-    if not holder_name:
-        return jsonify(ok=False, error="Nama wajib diisi."), 400
-    if work_group not in _valid_group_keys():
-        return jsonify(ok=False, error="Kelompok kerja tidak valid."), 400
+    def _s(key):
+        return str(payload.get(key) or "").strip()
+
+    # 2. Validasi. Wajib = informasi aset (cermin form). Pemegang & kategori kerja
+    #    OPSIONAL: aset boleh tanpa pengguna; tanpa kategori -> belum dinilai.
+    holder_name = _s("holder_name")
+    work_group = _s("work_group")
+    work_group_other = _s("work_group_other")
+    required_enums = (
+        ("device_type", labels.DEVICE_TYPE, "Pilih jenis perangkat."),
+        ("laptop_status", labels.OWNERSHIP, "Pilih kepemilikan."),
+        ("asset_status", labels.ASSET_STATUS, "Pilih status aset."),
+    )
+    for key, allowed, msg in required_enums:
+        if _s(key) not in allowed:
+            return jsonify(ok=False, error=msg), 400
+    if not _s("asset_company"):
+        return jsonify(ok=False, error="Isi nama perusahaan."), 400
+    if _s("physical_condition") and _s("physical_condition") not in labels.CONDITION:
+        return jsonify(ok=False, error="Kondisi fisik tidak valid."), 400
+    if work_group and work_group not in _valid_group_keys():
+        return jsonify(ok=False, error="Kategori kebutuhan kerja tidak valid."), 400
     if work_group == "other" and not work_group_other:
-        return jsonify(ok=False, error="Tuliskan kelompok kerja pada pilihan Lainnya."), 400
+        return jsonify(ok=False, error="Tuliskan kategori kebutuhan kerja pada pilihan Lainnya."), 400
+    purchase_year = _to_int(payload.get("purchase_year")) if _s("purchase_year") else None
+    if _s("purchase_year") and not (purchase_year and 1900 <= purchase_year <= 2100):
+        return jsonify(ok=False, error="Tahun pembelian tidak valid (1900–2100)."), 400
+    assigned_at = _s("assigned_at") if holder_name else ""
+    if assigned_at:
+        try:
+            assigned_at = date.fromisoformat(assigned_at).isoformat()
+        except ValueError:
+            return jsonify(ok=False, error="Tanggal penyerahan tidak valid."), 400
 
     # 3. Bangun dict submission (kolom DB).
     sub = {}
@@ -201,15 +239,18 @@ def api_submit():
         if param in payload and str(payload[param]).strip() != "":
             sub[col] = str(payload[param]).strip()
 
-    # Field pemegang & kondisi (nama field = nama kolom).
-    for col in ("holder_name", "holder_position", "holder_company", "holder_location",
-                "laptop_status", "asset_no", "physical_condition", "accessories", "issues"):
-        val = payload.get(col)
-        if val is not None and str(val).strip() != "":
-            sub[col] = str(val).strip()
-    sub["work_group"] = work_group
+    # Field aset, pemegang & kondisi (nama field = nama kolom).
+    cols = ["device_type", "laptop_status", "asset_company", "asset_location",
+            "asset_status", "asset_no", "physical_condition", "accessories", "issues"]
+    if holder_name:  # data pemegang hanya disimpan bila nama diisi
+        cols += ["holder_name", "holder_position", "holder_company", "holder_location"]
+    for col in cols:
+        if _s(col):
+            sub[col] = _s(col)
+    sub["assigned_at"] = assigned_at or None
+    sub["work_group"] = work_group or None
     sub["work_group_other"] = work_group_other if work_group == "other" else None
-    sub["purchase_year"] = _to_int(payload.get("purchase_year"))
+    sub["purchase_year"] = purchase_year
 
     # Koersi numerik.
     for col in list(sub.keys()):
@@ -240,48 +281,40 @@ def api_submit():
 
     # 5b. Cocokkan / buat KARYAWAN (by name_key + company). Tiap submission =
     #     ikatan 1 karyawan + 1 device pada satu waktu (lihat docs/architecture.md).
-    emp_id = db.find_or_create_employee(
+    #     Tanpa pemegang -> employee_id NULL (aset belum punya pengguna).
+    sub["employee_id"] = db.find_or_create_employee(
         holder_name,
         sub.get("holder_company"),
         sub.get("holder_position"),
-        work_group,
-    )
-    sub["employee_id"] = emp_id
+        work_group or None,
+    ) if holder_name else None
 
-    # 6. Skor kelayakan. Resolusi PassMark CPU dulu agar kolom cache cpu_passmark
-    #    tersimpan; score_submission akan memakai nilai numerik ini apa adanya.
-    passmark, estimated = cpu_passmark(sub.get("cpu_model"))
-    if estimated:  # §6 fallback: estimasi kasar dari thread/core.
-        threads = _to_int(sub.get("cpu_threads")) or _to_int(sub.get("cpu_cores"))
-        passmark = int(round(threads * PASSMARK_PER_THREAD)) if threads else 0
-    sub["cpu_passmark"] = passmark
-    sub["cpu_estimated"] = estimated  # dibaca score_submission; bukan kolom DB (diabaikan saat insert)
-    result = score_submission(sub, current_year=datetime.now().year)
-    sub.update(result)
-    sub["status_reasons"] = json.dumps(result["status_reasons"], ensure_ascii=False)
+    # 6. Skor kelayakan (PassMark CPU di-resolve di dalam score_fields).
+    #    Tanpa kategori kerja -> kolom skor None ("Kelayakan belum dinilai").
+    current_year = datetime.now().year
+    sub.update(score_fields(sub, current_year=current_year))
 
     # 7. Simpan submission.
     submission_id = db.insert_submission(sub)
 
+    scored = sub.get("status") is not None
     _profiles = get_profiles()
-    profile_key = work_group if work_group in _profiles else "admin"
-    profile_data = _profiles[profile_key]
-    insights = build_insights(sub, current_year=datetime.now().year)
+    reasons = json.loads(sub["status_reasons"]) if sub.get("status_reasons") else []
 
     return jsonify(
         ok=True,
         device_id=device_id,
         submission_id=submission_id,
-        score_total=result["score_total"],
-        score_spec=result["score_spec"],
-        score_load=result["score_load"],
-        status=result["status"],
-        status_reasons=result["status_reasons"],
-        eol_year=result["eol_year"],
-        work_group=work_group,
+        score_total=sub.get("score_total"),
+        score_spec=sub.get("score_spec"),
+        score_load=sub.get("score_load"),
+        status=sub.get("status"),
+        status_reasons=reasons,
+        eol_year=sub.get("eol_year"),
+        work_group=work_group or None,
         ram_usage_pct=sub.get("ram_usage_pct"),
-        profile=profile_data,
-        insights=insights,
+        profile=_profiles.get(work_group) if scored else None,
+        insights=build_insights(sub, current_year=current_year) if scored else None,
     )
 
 

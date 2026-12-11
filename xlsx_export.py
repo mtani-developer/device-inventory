@@ -12,6 +12,7 @@
 # sheet "Data & Perhitungan" menampilkan SELURUH masukan mentah + parameter yang
 # dipakai + poin tiap komponen + skor akhir — jadi dasar perhitungan tetap terlihat.
 
+import labels
 import scoring
 import scoring_config
 from openpyxl import Workbook
@@ -25,8 +26,8 @@ _TITLE_FONT = Font(bold=True, size=12, color="3730A3")
 _LABEL_FONT = Font(bold=True, color="334155")
 
 _STATUS_LABEL = {"eligible": "Layak", "upgrade": "Upgrade", "replace": "Ganti"}
-_OWNERSHIP_LABEL = {"office_inventory": "Inventaris Kantor", "personal": "Milik Pribadi"}
-_CONDITION_LABEL = {"good": "Baik", "fair": "Cukup", "poor": "Kurang"}
+_OWNERSHIP_LABEL = labels.OWNERSHIP
+_CONDITION_LABEL = labels.CONDITION
 _SOURCE_LABEL = {"windows_script": "Script Windows", "mac_script": "Script Mac",
                  "linux_script": "Script Linux", "manual": "Manual"}
 
@@ -187,8 +188,10 @@ _DATA_COLS = [
     ("Nama Karyawan", "holder_name"), ("Jabatan", "holder_position"),
     ("Perusahaan", "holder_company"), ("Lokasi", "holder_location"),
     ("Kelompok (kode)", "work_group"), ("Kelompok", "_group_label"),
-    ("Status Kepemilikan", "_ownership"),
+    ("Status Kepemilikan", "_ownership"), ("Tgl Penyerahan", "assigned_at"),
     # Identitas aset
+    ("Jenis Perangkat", "_device_type"), ("Perusahaan Aset", "asset_company"),
+    ("Lokasi Aset", "asset_location"), ("Status Aset", "_asset_status"),
     ("Nomor Seri", "_serial"), ("No. Aset", "asset_no"),
     ("Merek", "device_brand"), ("Model", "device_model"),
     ("Hostname", "hostname"), ("MAC", "mac_address"),
@@ -269,7 +272,11 @@ def _data_value(key, row, prm, pts, wg_labels):
     if key == "_condition":
         return _CONDITION_LABEL.get(row.get("physical_condition"), row.get("physical_condition"))
     if key == "_status":
-        return _STATUS_LABEL.get(row.get("status"), row.get("status"))
+        return _STATUS_LABEL.get(row.get("status"), row.get("status") or "Belum dinilai")
+    if key == "_device_type":
+        return labels.label(labels.DEVICE_TYPE, row.get("device_type"), None)
+    if key == "_asset_status":
+        return labels.label(labels.ASSET_STATUS, row.get("asset_status"), None)
     if key == "_reasons":
         return "; ".join(_parse_reasons(row.get("status_reasons")))
     if key.startswith("_p_"):
@@ -291,7 +298,8 @@ def _build_data(wb, rows, params, default_key, wg_labels):
 
     for ri, row in enumerate(rows, 2):
         gk = row.get("work_group")
-        prm = params.get(gk) or params.get(default_key) or {}
+        # Tanpa kategori kerja = belum dinilai -> kolom parameter/poin dikosongkan.
+        prm = (params.get(gk) or params.get(default_key) or {}) if gk else {}
         pts = _component_points(row, prm) if prm else {}
         for ci, (_h, key) in enumerate(_DATA_COLS, 1):
             val = _data_value(key, row, prm, pts, wg_labels)

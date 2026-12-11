@@ -8,6 +8,24 @@ import os
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
+def _load_dotenv(path):
+    """Muat file .env sederhana (KEY=VALUE) tanpa dependensi tambahan.
+    Env var yang sudah ada (mis. dari systemd/hosting) TIDAK ditimpa."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+    except FileNotFoundError:
+        pass
+
+
+_load_dotenv(os.path.join(BASE_DIR, ".env"))
+
+
 class Config:
     # Password halaman /admin (1 password bersama, belum ada tabel user).
     ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin-dev")

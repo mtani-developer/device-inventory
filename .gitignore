@@ -27,3 +27,6 @@ Thumbs.db
 
 # Pengecualian eksplisit: seed CPU WAJIB ikut ter-commit (menang atas *.csv di atas)
 !data/cpu_seed.csv
+
+# Claude Code (pengaturan lokal per-dev)
+.claude/settings.local.json
