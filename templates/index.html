@@ -126,9 +126,7 @@
     <!-- 3. Pengguna aset (opsional) -->
     <section class="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
       {{ section_header(3, 'Pengguna Aset', 'Informasi karyawan yang menggunakan aset (opsional).') }}
-      <label class="flex items-center gap-2.5 cursor-pointer text-sm font-medium text-slate-700"><input type="checkbox" id="has_holder" aria-controls="holder-fields" {% if prefill.get('holder_name') or prefill.get('holder_position') or prefill.get('holder_company') or prefill.get('holder_location') or prefill.get('assigned_at') %}checked{% endif %} class="h-4 w-4 accent-indigo-600">Tambahkan informasi pengguna aset</label>
-      <p id="holder-hint" class="mt-2 text-sm text-slate-500">Aset dapat disimpan tanpa informasi pengguna.</p>
-      <div id="holder-fields" class="hidden mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div id="holder-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div class="sm:col-span-2">{{ text_field('holder_name', 'Nama karyawan', 'Nama lengkap') }}</div>
         {{ text_field('holder_position', 'Jabatan', 'Jabatan karyawan') }}
         {{ text_field('holder_company', 'Perusahaan karyawan', 'Nama perusahaan') }}
@@ -215,12 +213,6 @@
     $("work_group_other").classList.toggle("hidden", !other);
     $("work_group_other").disabled = !other;
   }
-  function syncHolder() {
-    const active = $("has_holder").checked;
-    $("holder-fields").classList.toggle("hidden", !active);
-    $("holder-hint").classList.toggle("hidden", active);
-    $("holder-fields").querySelectorAll("input").forEach(i => i.disabled = !active);
-  }
   function syncAccessories() {
     const none = $("chk-none").checked;
     form.querySelectorAll(".chk-item").forEach(i => { i.disabled = none; if (none) i.checked = false; });
@@ -229,9 +221,8 @@
   }
   $("laptop_status").addEventListener("change", syncOwnership);
   $("work_group").addEventListener("change", syncWorkGroup);
-  $("has_holder").addEventListener("change", syncHolder);
   $("chk-none").addEventListener("change", syncAccessories);
-  syncOwnership(); syncWorkGroup(); syncHolder(); syncAccessories();
+  syncOwnership(); syncWorkGroup(); syncAccessories();
 
   function getAccessories() {
     if ($("chk-none").checked) return "Tidak ada";
@@ -269,7 +260,6 @@
     if (value("purchase_year") && !$("purchase_year").checkValidity()) {
       showError("Masukkan tahun pembelian yang valid (1900–2100).", $("purchase_year")); return;
     }
-    const assigned = $("has_holder").checked;
     const payload = {
       device_type: value("device_type"),
       asset_no: value("asset_no"),
@@ -283,11 +273,11 @@
       work_group_other: value("work_group") === "other" ? value("work_group_other") : "",
       accessories: getAccessories(),
       issues: value("issues"),
-      holder_name: assigned ? value("holder_name") : "",
-      holder_position: assigned ? value("holder_position") : "",
-      holder_company: assigned ? value("holder_company") : "",
-      holder_location: assigned ? value("holder_location") : "",
-      assigned_at: assigned ? value("assigned_at") : ""
+      holder_name: value("holder_name"),
+      holder_position: value("holder_position"),
+      holder_company: value("holder_company"),
+      holder_location: value("holder_location"),
+      assigned_at: value("assigned_at")
     };
     specs.forEach(i => { if (i.value.trim()) payload[i.name] = i.value.trim(); });
     const os = (payload.os || "").toLowerCase();
